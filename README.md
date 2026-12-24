@@ -1,2 +1,2 @@
 # AI-Slop-SillyTavern-Headend
-As the name said, this is AI SLOP and a headend for SillyTavern.But at the moment,  we(me and my LLM friends) only created
+As the name said, this is AI SLOP and a headend for [SillyTavern](https://docs.sillytavern.app/).At the moment, we (me and my LLM friends) only have created about 10% of the whole project😠.But we are 100% following the original code(really?), even though I chose the [endfield-ui](https://github.com/hhikr/endfield-ui-skill) skill to polished it and rearranged the setting menu.
