@@ -1,0 +1,286 @@
+/* 启动页（Europa 观测机位）。
+   整体作用域化到 .splash：原页用的是 header / footer / main / button / a / small / b / time / kbd
+   这类裸标签选择器，而壳里有 3 个 header、135 个 button、389 个 small、54 个 a，
+   不隔离会直接把壳的控件样式改掉。ID 一律加 sp- 前缀，类名加 sp- 前缀。 */
+
+.splash {
+  --sp-mono: "Liberation Mono", "Cascadia Mono", monospace;
+  --sp-unit: min(1vw, 2vh);
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  background: #131518;
+  color: #fafafa;
+  font: 600 16px "Noto Sans CJK SC", sans-serif;
+  user-select: none;
+}
+
+html.sp-off .splash { display: none !important; }
+
+.sp-scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: 50% 55%; /* 地平线在 54.8% 处，推入时以它为灭点 */
+}
+
+#sp-sky, #sp-ice, .sp-screen { position: absolute; width: 100%; height: 100%; inset: 0; }
+.sp-screen {
+  background:
+    repeating-linear-gradient(0deg, #00000009 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, #05070c36);
+}
+
+.sp-header, .sp-footer {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  left: 1.65%;
+  right: 1.65%;
+  gap: calc(var(--sp-unit) * 1.1);
+}
+.sp-header { top: 1.6%; height: max(40px, 5.7vh); }
+
+.sp-brand {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  font-weight: 900;
+  letter-spacing: .06em;
+  font-size: clamp(14px, 1.25vw, 28px);
+  white-space: nowrap;
+}
+.sp-brand svg { width: 3.1em; }
+
+.splash small, .sp-live, .sp-footer, .sp-above, .sp-kbd, .sp-panel {
+  font: 500 clamp(12px, .88vw, 20px) var(--sp-mono);
+  letter-spacing: .12em;
+}
+.splash small { font-size: .9em; font-weight: 700; }
+
+#sp-scale {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 41%;
+  height: 6vh;
+  top: -1.4vh;
+}
+
+.sp-live { display: flex; align-items: center; gap: 1.05em; margin-left: auto; white-space: nowrap; }
+.sp-live i {
+  border-radius: 50%;
+  width: .7em;
+  height: .7em;
+  background: var(--yellow);
+  animation: sp-pulse 2s ease-in-out infinite;
+}
+@keyframes sp-pulse { 50% { opacity: .55; } }
+.sp-live b { font: inherit; }
+.sp-live::after { content: ""; height: 1.2em; width: 1px; background: #ffffff65; }
+
+.splash button {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+.sp-header button { width: clamp(32px, 2.3vw, 56px); height: 100%; }
+.sp-header button svg {
+  width: 64%;
+  height: auto;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.splash button:hover,
+.splash button[aria-pressed="true"],
+.splash button[aria-expanded="true"] { color: var(--yellow); }
+.splash :focus-visible { outline: 2px solid white; outline-offset: 5px; }
+#sp-sound[aria-pressed="false"] .sp-on,
+#sp-sound[aria-pressed="true"] .sp-off { display: none; }
+
+.sp-panel {
+  position: absolute;
+  right: 2%;
+  top: max(65px, 9%);
+  z-index: 2;
+  border: 1px solid #ffffff42;
+  border-top: 2px solid var(--yellow);
+  background: #16181bed;
+  box-shadow: 0 12px 34px #07080966;
+  backdrop-filter: blur(14px);
+  padding: 17px 20px;
+  font-size: 14px;
+  min-width: 240px;
+}
+.sp-panel div { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+.sp-panel div + div { padding-top: 14px; margin-top: 12px; border-top: 1px solid #ffffff26; }
+.sp-panel button { min-height: 24px; min-width: 34px; font-weight: bold; }
+.sp-panel span { margin-right: auto; color: #c3c6cd; }
+
+.sp-main { position: absolute; width: min(32vw, 67vh); right: 4.1%; bottom: 13.2%; }
+
+.sp-above {
+  display: flex;
+  align-items: center;
+  gap: .7em;
+  font-size: min(1vw, 2vh);
+  margin-bottom: 1.4%;
+  white-space: nowrap;
+}
+.sp-above::before { content: ""; width: 12%; height: .32em; background: var(--yellow); }
+
+#sp-word { display: block; width: 100%; height: auto; filter: contrast(1.36); mix-blend-mode: screen; }
+
+/* 进入按钮是 <button>（页内动作，不再跳转），所以要用 .splash .sp-enter 压过
+   上面的 .splash button { display:grid } 和 .splash button:hover { color: var(--yellow) }——
+   否则 hover 时「进入酒馆」四个字会变黄，压在黄底上直接看不见。 */
+.splash .sp-enter {
+  display: block;
+  width: 100%;
+  margin-top: 3.2%;
+  color: #111316;
+  text-decoration: none;
+  filter: drop-shadow(0 5px 14px #08090b38);
+}
+.splash .sp-enter:hover, .splash .sp-enter:focus-visible { color: #111316; }
+.sp-key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: min(3.89vw, 8.15vh);
+  padding: 0 9%;
+  gap: 4%;
+  clip-path: polygon(5% 0, 100% 0, 100% 23%, 94% 100%, 0 100%, 0 74%);
+  background: var(--yellow);
+  transition: background .2s;
+  font: 900 min(1.97vw, 4.1vh)/1 "Noto Sans CJK SC", sans-serif;
+  letter-spacing: .09em;
+}
+.sp-key svg { width: 9%; transition: transform .22s; }
+.sp-kbd {
+  font-size: .51em;
+  letter-spacing: .06em;
+  border: 1.5px solid;
+  border-radius: 3px;
+  font-weight: bold;
+  padding: .2em .46em;
+  margin-left: auto;
+}
+.sp-enter:hover .sp-key, .sp-enter:focus-visible .sp-key { background: var(--yellow-hi); }
+.sp-enter:hover svg { transform: translateX(14%); }
+.sp-enter:active { transform: scale(.985); }
+
+.sp-footer {
+  bottom: 2.55%;
+  height: 22px;
+  font-size: clamp(11px, .79vw, 19px);
+  gap: 1.1%;
+  white-space: nowrap;
+}
+#sp-wave { width: 7%; height: 34px; }
+.sp-footer i { height: 1px; background: #e1e5ec66; flex: 1; position: relative; }
+.sp-footer i::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: -4px 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), #ffffff6e calc(25% - 1px) 25%);
+}
+.sp-footer svg { width: 19px; }
+.sp-time { text-align: right; }
+
+@media (max-aspect-ratio: 7/5) {
+  .sp-main { width: 44vw; right: 5%; bottom: 14%; }
+  .sp-above { font-size: 1.45vw; }
+  .sp-key { font-size: 2.7vw; height: 6vw; }
+  #sp-scale { width: 32%; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .sp-header, .sp-footer { left: 5%; right: 5%; }
+  .sp-main { width: min(82vw, 50vh); inset-inline: 0; margin-inline: auto; bottom: 11%; }
+  .sp-key { font-size: min(5.1vw, 3vh); height: min(13vw, 8vh); }
+  .sp-above { font-size: min(2.7vw, 1.6vh); }
+  #sp-scale { top: 7vh; width: 89%; height: 3.6vh; }
+  .sp-brand { font-size: 14px; gap: 6px; }
+  .sp-brand svg { width: 2.35em; }
+  .sp-brand small { font-size: 12px; }
+  .sp-live { font-size: 11px; gap: 6px; }
+  .sp-live::after { display: none; }
+  .sp-header { gap: 6px; }
+  .sp-footer { font-size: 10px; gap: 2%; }
+  #sp-wave { width: 14%; }
+}
+@media (max-width: 650px) { #sp-cam { display: none; } }
+@media (max-height: 480px) {
+  .sp-footer { bottom: 1%; }
+  .sp-header { top: 0; }
+  #sp-scale { top: 0; height: 10vh; width: 33%; }
+  .sp-main { width: 37vw; }
+  .sp-key { height: 5vw; font-size: 2.4vw; }
+  .sp-above { font-size: 1.3vw; }
+}
+
+/* ---------- 退场：HUD 收束 → 镜头推入 → 主页接管 ---------- */
+
+.sp-header, .sp-footer, .sp-main, .sp-panel {
+  transition: transform .34s var(--ef-mech), opacity .26s ease;
+}
+.sp-scene {
+  transition: transform 1.15s var(--ef-mech), filter .9s ease, opacity .55s ease .5s;
+}
+
+/* 根底色必须让位：否则 .sp-scene 淡出后露出的是 #131518 这层黑底而不是主页，
+   中间会留出约 0.8s 的全黑空档（实测过）。透明后冰原直接交叉溶解到主页背景。 */
+.splash.is-leaving { pointer-events: none; background: transparent; }
+.splash.is-leaving .sp-header { transform: translateY(-130%); opacity: 0; }
+.splash.is-leaving .sp-footer { transform: translateY(130%); opacity: 0; }
+.splash.is-leaving .sp-main { transform: translateY(18px); opacity: 0; }
+.splash.is-leaving .sp-panel { opacity: 0; }
+/* 镜头推入：以地平线为灭点放大，同时虚化提亮，最后淡出让位给主页背景 */
+.splash.is-leaving .sp-scene {
+  transform: scale(1.85);
+  filter: blur(14px) brightness(1.35);
+  opacity: 0;
+}
+
+/* 主页元素错峰入场。translate 用独立属性，不会覆盖 .composer 的 translateX(-50%)、
+   .corner-mark--right 的 scaleX(-1)。 */
+html.sp-entering body::before { animation: sp-home-bg 1.2s var(--ef-mech) .12s both; }
+html.sp-entering body::after { animation: sp-fade .9s ease .2s both; }
+html.sp-entering .top-shell { animation: sp-rise .62s var(--ef-snap) .34s both; }
+html.sp-entering .home-shell { animation: sp-rise .7s var(--ef-snap) .46s both; }
+html.sp-entering .composer { animation: sp-rise .7s var(--ef-snap) .58s both; }
+html.sp-entering .world-mark { animation: sp-fade .7s ease .52s both; }
+html.sp-entering .corner-mark { animation: sp-fade .7s ease .7s both; }
+
+@keyframes sp-home-bg {
+  from { opacity: 0; transform: scale(1.16); }
+  45% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sp-rise {
+  from { opacity: 0; translate: 0 18px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes sp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash.is-leaving .sp-scene { transform: none; filter: none; transition: opacity .2s ease; }
+  .sp-header, .sp-footer, .sp-main, .sp-panel { transition: opacity .2s ease; }
+  .splash.is-leaving .sp-header,
+  .splash.is-leaving .sp-footer,
+  .splash.is-leaving .sp-main { transform: none; }
+}
