@@ -137,7 +137,7 @@ button { color: inherit; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
   transition: background .16s ease, color .16s ease, transform .16s ease, border-color .16s ease;
 }
-.utility-btn { padding: 0 10px; font-size: 13px; font-weight: 650; }
+.utility-btn { padding: 0 10px; font-size: 13px; font-weight: 650; font-family: inherit; text-decoration: none; }
 .utility-btn svg, .icon-btn svg { width: 17px; height: 17px; fill: currentColor; stroke: none; }
 .utility-btn:hover, .icon-btn:hover, .utility-btn:focus-visible, .icon-btn:focus-visible { color: #fff; background: #354049; border-color: rgba(238, 244, 245, .28); }
 .utility-btn:active, .icon-btn:active { transform: translateY(2px); }
@@ -386,24 +386,6 @@ button { color: inherit; }
   background: var(--ef-paper);
   scrollbar-color: var(--ef-rule) transparent;
   scrollbar-width: thin;
-}
-
-.response-float__intro {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  column-gap: 12px;
-  row-gap: 2px;
-  margin: 16px 18px 0;
-}
-
-.response-float__intro::before { grid-row: 1 / span 2; }
-.response-float__intro p { margin: 0; }
-.response-float__intro p:last-child {
-  color: var(--ef-ink-2);
-  font-family: var(--ef-font-text);
-  font-size: 13px;
-  line-height: 1.6;
 }
 
 /* Native SillyTavern markup, styled the same way as the API console. */
@@ -1300,7 +1282,6 @@ button { color: inherit; }
 
   .response-float__window-actions .ef-btn { justify-content: center; }
   .response-float__title h2 { font-size: 18px; }
-  .response-float__intro { margin: 12px 12px 0; }
   .response-native { padding: 14px 12px 18px; }
   .response-native :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { font-size: 16px; }
 
@@ -1455,24 +1436,6 @@ button { color: inherit; }
   background: var(--ef-paper);
   scrollbar-color: var(--ef-rule) transparent;
   scrollbar-width: thin;
-}
-
-.api-float__intro {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  column-gap: 12px;
-  row-gap: 2px;
-  margin: 16px 18px 0;
-}
-
-.api-float__intro::before { grid-row: 1 / span 2; }
-.api-float__intro p { margin: 0; }
-.api-float__intro p:last-child {
-  color: var(--ef-ink-2);
-  font-family: var(--ef-font-text);
-  font-size: 13px;
-  line-height: 1.6;
 }
 
 .api-native {
@@ -1900,7 +1863,6 @@ button { color: inherit; }
 
   .api-float__window-actions .ef-btn { justify-content: center; }
   .api-float__title h2 { font-size: 18px; }
-  .api-float__intro { margin: 12px 12px 0; }
   .api-native { padding: 14px 12px 18px; }
   .api-profile__actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .api-profile__actions .ef-btn { justify-content: center; }
@@ -1917,4 +1879,274 @@ button { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .api-float.is-opening,
   .api-float.is-closing { animation: none !important; }
+}
+
+/* ---- border / corner resize + scale-aware window layout ----
+   Size and position are driven by inline styles in shell.js; --ui-scale (0.76–1.25,
+   stepped by 0.02) scales buttons and graphics together while slider tracks flex.
+   Layout breakpoints use container queries against the window's own width rather
+   than the viewport, so narrowing a window on a wide monitor reflows cleanly. */
+.response-float.ef,
+.api-float.ef {
+  --ui-scale: 1;
+  container: floatwin / inline-size;
+  overflow: visible;
+}
+
+.response-float.is-dragging,
+.api-float.is-dragging { will-change: transform; }
+
+.response-float.is-resizing,
+.api-float.is-resizing { will-change: width, height, left, top; }
+
+.float-resize {
+  position: absolute;
+  z-index: 40;
+  touch-action: none;
+  user-select: none;
+}
+
+.float-resize--n, .float-resize--s {
+  left: 12px;
+  right: 12px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.float-resize--n { top: -5px; }
+.float-resize--s { bottom: -5px; }
+
+.float-resize--e, .float-resize--w {
+  top: 12px;
+  bottom: 12px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.float-resize--e { right: -5px; }
+.float-resize--w { left: -5px; }
+
+.float-resize--ne, .float-resize--nw, .float-resize--se, .float-resize--sw {
+  width: 18px;
+  height: 18px;
+}
+.float-resize--nw { top: -8px; left: -8px; cursor: nwse-resize; }
+.float-resize--ne { top: -8px; right: -8px; cursor: nesw-resize; }
+.float-resize--sw { bottom: -8px; left: -8px; cursor: nesw-resize; }
+.float-resize--se { bottom: -8px; right: -8px; cursor: nwse-resize; }
+
+/* Thin yellow trace on the border being grabbed (2px for edges, straddles border). */
+.float-resize::before {
+  content: '';
+  position: absolute;
+  background: transparent;
+  pointer-events: none;
+}
+.float-resize--n::before, .float-resize--s::before { left: 14px; right: 14px; height: 2px; }
+.float-resize--n::before { top: 4px; }
+.float-resize--s::before { bottom: 4px; }
+.float-resize--e::before, .float-resize--w::before { top: 14px; bottom: 14px; width: 2px; }
+.float-resize--e::before { right: 4px; }
+.float-resize--w::before { left: 4px; }
+
+.float-resize:hover::before,
+.float-resize.is-active::before { background: var(--ef-signal); }
+
+/* Corner hatch grip sits in the 14px empty corner padding, clear of footer buttons. */
+.float-resize--se::before { display: none; }
+.float-resize--se::after {
+  content: '';
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--ef-ink-2) 3px 4px);
+}
+.float-resize--se:hover::after,
+.float-resize--se.is-active::after {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--ef-signal) 3px 4px);
+}
+
+/* Collapsed windows only resize horizontally from their side borders. */
+.is-collapsed .float-resize--n,
+.is-collapsed .float-resize--s,
+.is-collapsed .float-resize--ne,
+.is-collapsed .float-resize--nw,
+.is-collapsed .float-resize--se,
+.is-collapsed .float-resize--sw { display: none; }
+
+/* While resizing, hold the direction cursor everywhere and suppress hover wipes. */
+html.float-resizing,
+html.float-resizing body { user-select: none !important; }
+html.float-resizing *,
+html.float-resizing *::before,
+html.float-resizing *::after {
+  cursor: var(--float-resize-cursor, ew-resize) !important;
+  transition: none !important;
+}
+
+/* Graphics: SVG gauge, budget bars and title emblem scale cleanly from one var. */
+.response-float .ov-gauge {
+  width: calc(168px * var(--ui-scale));
+  height: calc(92px * var(--ui-scale));
+}
+.response-float .ov-gauge__num {
+  bottom: calc(4px * var(--ui-scale));
+  font-size: calc(18px * var(--ui-scale));
+}
+.response-float .ov-gauge__unit {
+  bottom: calc(-12px * var(--ui-scale));
+  font-size: calc(11px * var(--ui-scale));
+}
+.response-float .ov-bar {
+  grid-template-columns: calc(92px * var(--ui-scale)) minmax(0, 1fr) calc(76px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
+}
+.response-float .ov-bar__track { height: calc(6px * var(--ui-scale)); }
+
+:is(.response-float, .api-float) .response-float__title img,
+:is(.response-float, .api-float) .api-float__title img {
+  width: calc(45px * var(--ui-scale));
+  height: calc(31px * var(--ui-scale));
+}
+:is(.response-float, .api-float) .response-float__title h2,
+:is(.response-float, .api-float) .api-float__title h2 {
+  font-size: calc(20px * var(--ui-scale));
+}
+:is(.response-float, .api-float) :is(.response-float__chrome, .api-float__chrome) {
+  min-height: calc(68px * var(--ui-scale));
+  gap: calc(18px * var(--ui-scale));
+}
+
+/* Buttons: scale padding along with font so text never crowds the corner cut. */
+:is(.response-float, .api-float) .ef-btn.small {
+  min-height: calc(40px * var(--ui-scale));
+  font-size: calc(12.8px * var(--ui-scale));
+  padding: calc(4.8px * var(--ui-scale)) calc(17.6px * var(--ui-scale)) calc(4.8px * var(--ui-scale)) calc(12px * var(--ui-scale));
+}
+:is(.response-float, .api-float) :is(.response-float__window-actions, .api-float__window-actions) .ef-btn {
+  min-height: calc(44px * var(--ui-scale));
+}
+:is(.response-float, .api-float) :is(.response-float__window-actions, .api-float__window-actions) .ef-btn span {
+  font-size: calc(16px * var(--ui-scale));
+}
+
+.response-float .response-branch {
+  min-height: calc(44px * var(--ui-scale));
+  padding: calc(10px * var(--ui-scale)) calc(12px * var(--ui-scale));
+  font-size: calc(14px * var(--ui-scale));
+}
+.response-float .response-branch__tag { font-size: calc(11px * var(--ui-scale)); }
+.response-float .response-foot {
+  padding: calc(10px * var(--ui-scale)) calc(14px * var(--ui-scale));
+}
+.response-float .response-foot__dirty { font-size: calc(13px * var(--ui-scale)); }
+.response-float .response-foot__dirty i {
+  width: calc(8px * var(--ui-scale));
+  height: calc(8px * var(--ui-scale));
+}
+
+.response-float .ov-presets,
+.response-float .ov-groups {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(148px * var(--ui-scale))), 1fr));
+}
+.response-float .ov-preset { min-height: calc(44px * var(--ui-scale)); }
+.response-float .ov-preset__name { font-size: calc(13px * var(--ui-scale)); }
+.response-float .ov-preset__hint { font-size: calc(11px * var(--ui-scale)); }
+
+.response-float .response-native .menu_button,
+.response-float .response-native .menu_button_icon,
+.response-float .response-native .toggle_button {
+  min-width: calc(44px * var(--ui-scale));
+  min-height: calc(44px * var(--ui-scale));
+  padding: calc(8px * var(--ui-scale)) calc(12px * var(--ui-scale));
+  font-size: calc(14px * var(--ui-scale));
+}
+.response-float .response-native input.neo-range-input {
+  min-height: calc(40px * var(--ui-scale));
+}
+
+/* Slider rows: track flexes down first; counter follows scale but stays legible. */
+.response-float .response-native .range-block-range-and-counter {
+  flex-direction: row;
+  align-items: center;
+  gap: calc(12px * var(--ui-scale));
+}
+.response-float .response-native .range-block-range {
+  flex: 1 1 64px;
+  min-width: 0;
+}
+.response-float .response-native .range-block-counter {
+  flex: 0 1 calc(108px * var(--ui-scale));
+  width: calc(108px * var(--ui-scale));
+  min-width: 64px;
+}
+.response-float .response-native .range-block-counter > input {
+  width: 100%;
+  min-height: calc(36px * var(--ui-scale));
+}
+.response-float .response-native input[type="range"] {
+  flex: 1 1 56px;
+  width: 100%;
+  min-width: 0;
+  height: calc(24px * var(--ui-scale));
+}
+
+/* Container-driven reflow (panel width, not viewport width). */
+@container floatwin (max-width: 780px) {
+  .response-float__drag-hint, .api-float__drag-hint { display: none; }
+  :is(.response-float, .api-float) :is(.response-float__chrome, .api-float__chrome) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .response-native .flexBasis30p,
+  .response-native .flexBasis48p { flex-basis: 100%; }
+  .api-profile__row { grid-template-columns: 1fr; }
+  .api-profile__actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-content: stretch;
+  }
+  .api-profile__actions .ef-btn { justify-content: center; }
+}
+
+@container floatwin (max-width: 640px) {
+  .response-console { grid-template-columns: minmax(0, 1fr); margin: 12px 12px 0; }
+  .response-branches {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ef-rule);
+  }
+  .response-branch { flex: 0 0 auto; min-width: calc(112px * var(--ui-scale)); }
+}
+
+@container floatwin (max-width: 480px) {
+  .response-float__chrome, .api-float__chrome {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px;
+  }
+  .response-float__window-actions, .api-float__window-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .response-float__window-actions .ef-btn, .api-float__window-actions .ef-btn { justify-content: center; }
+  .response-native .range-block-range-and-counter { flex-direction: column; align-items: stretch; }
+  .response-native .range-block-counter { flex: 0 0 auto; width: 100%; min-width: 0; }
+  .ov-token { grid-template-columns: minmax(0, 1fr); }
+  .ov-gauge { margin: 0 auto; }
+  .response-foot { flex-wrap: wrap; }
+  .response-foot__actions { width: 100%; }
+  .response-foot__actions .ef-btn { flex: 1 1 0; justify-content: center; }
+  .api-profile__actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container floatwin (max-width: 440px) {
+  .response-branch__tag { display: none; }
+  .response-branch { justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float-resize::before { transition: none; }
 }

@@ -15,6 +15,9 @@ const floatCloseTimers = new WeakMap();
    on top), and a way back to the automatic slot once you have dragged one away. */
 const floatPanels = [responseFloat, apiFloat].filter(Boolean);
 const floatUserPos = new WeakMap();
+const floatUserSize = new WeakMap();
+const floatBaseSize = new WeakMap();
+const floatLastScale = new WeakMap();
 let floatZ = 20;
 
 function clearFloatMotion(element) {
@@ -107,6 +110,22 @@ function floatSlots(count, vw, vh) {
   }));
 }
 
+function setFloatScale(element, scale) {
+  if (floatLastScale.get(element) === scale) return;
+  floatLastScale.set(element, scale);
+  element.style.setProperty('--ui-scale', String(scale));
+}
+
+/* Blend width and height change against the panel's first auto-laid-out box, then
+   quantize to 0.02 steps. Stepping means most animation frames only touch box
+   geometry and never restyle buttons or gauges, which keeps drag frame rate high. */
+function computeFloatScale(element, width, height) {
+  const base = floatBaseSize.get(element);
+  if (!base || !base.w || !base.h) return 1;
+  const raw = 0.65 * (width / base.w) + 0.35 * (height / base.h);
+  return Math.round(clamp(raw, 0.76, 1.25) * 50) / 50;
+}
+
 function layoutFloats() {
   const open = floatPanels.filter(isFloatOpen);
   if (!open.length) return;
@@ -116,13 +135,35 @@ function layoutFloats() {
   open.forEach((element, index) => {
     const slot = slots[index];
     const user = floatUserPos.get(element);
-    const left = user ? user.left : slot.left;
-    const top = user ? user.top : slot.top;
-    element.style.width = `${slot.width}px`;
-    element.style.maxHeight = `${slot.maxHeight}px`;
+    const size = floatUserSize.get(element);
+    if (!floatBaseSize.has(element)) {
+      const r = element.getBoundingClientRect();
+      if (r.width && r.height) floatBaseSize.set(element, { w: r.width, h: r.height });
+    }
+    const minW = Math.min(360, vw - 16);
+    const width = size ? Math.round(clamp(size.width, minW, Math.max(minW, vw - 16))) : slot.width;
+    const left = Math.round(clamp(user ? user.left : slot.left, 8, Math.max(8, vw - width - 8)));
+    const top = Math.round(clamp(user ? user.top : slot.top, 8, Math.max(8, vh - 96)));
+    element.style.width = `${width}px`;
     element.style.transform = 'translate3d(0, 0, 0)';
-    element.style.left = `${Math.round(clamp(left, 8, Math.max(8, vw - slot.width - 8)))}px`;
-    element.style.top = `${Math.round(clamp(top, 8, Math.max(8, vh - 96)))}px`;
+    element.style.left = `${left}px`;
+    element.style.top = `${top}px`;
+
+    if (element.classList.contains('is-collapsed')) {
+      element.style.height = 'auto';
+      element.style.maxHeight = 'none';
+    } else if (size && size.height) {
+      const maxH = Math.max(120, vh - top - 8);
+      const height = Math.round(clamp(size.height, Math.min(160, maxH), maxH));
+      element.style.height = `${height}px`;
+      element.style.maxHeight = 'none';
+      floatUserSize.set(element, { width, height });
+      setFloatScale(element, computeFloatScale(element, width, height));
+    } else {
+      element.style.height = '';
+      element.style.maxHeight = `${slot.maxHeight}px`;
+      setFloatScale(element, 1);
+    }
   });
 }
 
@@ -790,6 +831,7 @@ function clamp(value, min, max) {
 function wireFloatDrag(element, handle) {
   if (!element || !handle) return;
   let state = null;
+  handle.setAttribute('aria-label', `${element.querySelector('h2')?.textContent || ''}浮窗标题栏：拖动移动，Shift+方向键调整大小，双击复位位置和大小`);
 
   function begin(event) {
     if (event.target.closest('button') || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -804,6 +846,8 @@ function wireFloatDrag(element, handle) {
       startY: event.clientY,
       left: rect.left,
       top: rect.top,
+      width: rect.width,
+      height: rect.height,
       nextLeft: rect.left,
       nextTop: rect.top,
       frame: 0,
@@ -815,8 +859,10 @@ function wireFloatDrag(element, handle) {
   function move(event) {
     if (!state || event.pointerId !== state.pointerId) return;
     event.preventDefault();
-    state.nextLeft = clamp(state.left + event.clientX - state.startX, 8, window.innerWidth - element.offsetWidth - 8);
-    state.nextTop = clamp(state.top + event.clientY - state.startY, 8, window.innerHeight - element.offsetHeight - 8);
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    state.nextLeft = clamp(state.left + event.clientX - state.startX, 8, Math.max(8, vw - state.width - 8));
+    state.nextTop = clamp(state.top + event.clientY - state.startY, 8, Math.max(8, vh - state.height - 8));
     if (state.frame) return;
     state.frame = requestAnimationFrame(() => {
       if (!state) return;
@@ -846,16 +892,183 @@ function wireFloatDrag(element, handle) {
   handle.addEventListener('pointerup', end);
   handle.addEventListener('pointercancel', end);
   handle.addEventListener('lostpointercapture', () => { if (state) settle(); });
+  handle.addEventListener('keydown', (event) => {
+    if (!event.shiftKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const rect = element.getBoundingClientRect();
+    const dW = event.key === 'ArrowRight' ? 24 : event.key === 'ArrowLeft' ? -24 : 0;
+    const dH = event.key === 'ArrowDown' ? 24 : event.key === 'ArrowUp' ? -24 : 0;
+    applyFloatResize(element, {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width + dW,
+      height: rect.height + dH,
+    }, element.classList.contains('is-collapsed'));
+  });
   handle.addEventListener('dblclick', (event) => {
     if (event.target.closest('button')) return;
     floatUserPos.delete(element);
+    floatUserSize.delete(element);
+    setFloatScale(element, 1);
     layoutFloats();
     raiseFloat(element);
   });
 }
 
+/* ---- border & corner resize ----
+   Handles live on the border box (half outside it, so they never cover inner
+   buttons or scrollbars). All pointermove math runs on cached numbers with zero
+   DOM reads; writes are coalesced into one rAF per frame and rounded to integer
+   pixels. Buttons and graphics follow --ui-scale; slider tracks flex on their
+   own. */
+const RESIZE_DIRS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+const RESIZE_CURSORS = {
+  n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
+  ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize',
+};
+
+function applyFloatResize(element, next, collapsed) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const minW = Math.min(360, vw - 16);
+  const width = Math.round(clamp(next.width, minW, Math.max(minW, vw - 16)));
+  const maxH = Math.max(120, vh - next.top - 8);
+  const height = Math.round(clamp(next.height, Math.min(160, maxH), maxH));
+  const left = Math.round(clamp(next.left, 8, Math.max(8, vw - width - 8)));
+  const top = Math.round(clamp(next.top, 8, Math.max(8, vh - 96)));
+
+  element.style.left = `${left}px`;
+  element.style.top = `${top}px`;
+  element.style.width = `${width}px`;
+  element.style.transform = 'translate3d(0, 0, 0)';
+  element.style.maxHeight = 'none';
+  if (!collapsed) element.style.height = `${height}px`;
+
+  if (!collapsed) setFloatScale(element, computeFloatScale(element, width, height));
+
+  floatUserPos.set(element, { left, top });
+  floatUserSize.set(element, {
+    width,
+    height: collapsed ? (floatUserSize.get(element)?.height || null) : height,
+  });
+}
+
+function wireFloatResize(element) {
+  if (!element) return;
+  const handles = RESIZE_DIRS.map((dir) => {
+    const handle = document.createElement('div');
+    handle.className = `float-resize float-resize--${dir}`;
+    handle.dataset.resizeDir = dir;
+    handle.setAttribute('aria-hidden', 'true');
+    element.appendChild(handle);
+    return handle;
+  });
+  let state = null;
+
+  function begin(dir, handle, event) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    raiseFloat(element);
+    const rect = element.getBoundingClientRect();
+    const collapsed = element.classList.contains('is-collapsed');
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    state = {
+      dir,
+      handle,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+      right: rect.right,
+      bottom: rect.bottom,
+      minW: Math.min(360, vw - 16),
+      minH: Math.min(160, vh - 16),
+      collapsed,
+      next: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      frame: 0,
+    };
+    document.documentElement.style.setProperty('--float-resize-cursor', RESIZE_CURSORS[dir]);
+    document.documentElement.classList.add('float-resizing');
+    element.classList.add('is-resizing');
+    handle.classList.add('is-active');
+    handle.setPointerCapture(event.pointerId);
+  }
+
+  function flush() {
+    if (!state) return;
+    state.frame = 0;
+    applyFloatResize(element, state.next, state.collapsed);
+  }
+
+  function move(event) {
+    if (!state || event.pointerId !== state.pointerId) return;
+    event.preventDefault();
+    const dx = event.clientX - state.startX;
+    const dy = event.clientY - state.startY;
+    const dir = state.dir;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let left = state.left;
+    let top = state.top;
+    let width = state.width;
+    let height = state.height;
+
+    if (dir.includes('w')) {
+      width = clamp(state.width - dx, state.minW, state.right - 8);
+      left = state.right - width;
+    } else if (dir.includes('e')) {
+      width = clamp(state.width + dx, state.minW, Math.max(state.minW, vw - state.left - 8));
+    }
+    if (!state.collapsed) {
+      if (dir.includes('n')) {
+        height = clamp(state.height - dy, state.minH, state.bottom - 8);
+        top = state.bottom - height;
+      } else if (dir.includes('s')) {
+        height = clamp(state.height + dy, state.minH, Math.max(state.minH, vh - state.top - 8));
+      }
+    }
+
+    state.next = { left, top, width, height };
+    if (!state.frame) state.frame = requestAnimationFrame(flush);
+  }
+
+  function settle() {
+    if (!state) return;
+    if (state.frame) cancelAnimationFrame(state.frame);
+    applyFloatResize(element, state.next, state.collapsed);
+    if (state.collapsed) element.style.height = 'auto';
+    state.handle.classList.remove('is-active');
+    element.classList.remove('is-resizing');
+    document.documentElement.classList.remove('float-resizing');
+    document.documentElement.style.removeProperty('--float-resize-cursor');
+    state = null;
+  }
+
+  function end(event) {
+    if (!state || event.pointerId !== state.pointerId) return;
+    const handle = state.handle;
+    settle();
+    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+  }
+
+  handles.forEach((handle) => {
+    const dir = handle.dataset.resizeDir;
+    handle.addEventListener('pointerdown', (event) => begin(dir, handle, event));
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    handle.addEventListener('lostpointercapture', () => { if (state) settle(); });
+  });
+}
+
 wireFloatDrag(responseFloat, responseDragHandle);
 wireFloatDrag(apiFloat, apiDragHandle);
+floatPanels.forEach(wireFloatResize);
 
 /* Touching a panel brings it to the front; the window size re-runs the slots. */
 floatPanels.forEach((element) => {
@@ -1080,6 +1293,7 @@ apiFloat?.querySelector('[data-api-float-action="collapse"]')?.addEventListener(
   button.setAttribute('aria-expanded', String(!collapsed));
   button.querySelector('b').textContent = collapsed ? '展开' : '收起';
   button.querySelector('span').textContent = collapsed ? '+' : '—';
+  layoutFloats();
   showStatus(collapsed ? '收起 API 连接' : '展开 API 连接');
 });
 
@@ -1106,6 +1320,7 @@ responseFloat?.querySelector('[data-float-action="collapse"]')?.addEventListener
   button.setAttribute('aria-expanded', String(!collapsed));
   button.querySelector('b').textContent = collapsed ? '展开' : '收起';
   button.querySelector('span').textContent = collapsed ? '+' : '—';
+  layoutFloats();
   showStatus(collapsed ? '收起 AI 响应配置' : '展开 AI 响应配置');
 });
 
@@ -1141,6 +1356,13 @@ document.querySelectorAll('[data-shell-action]').forEach((button) => {
       } else {
         openResponseFloat();
         showStatus('打开 AI 响应配置');
+      }
+      return;
+    }
+    if (label === '关闭') {
+      if (window.EuropaSplash && !window.EuropaSplash.isActive()) {
+        floatPanels.filter(isFloatOpen).forEach((el) => closeFloat(el));
+        window.EuropaSplash.enter({ returning: true });
       }
       return;
     }

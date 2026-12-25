@@ -4,45 +4,63 @@
 (() => {
   'use strict';
 
-  const root = document.getElementById('splash');
-  if (!root) return;
+  const initialRoot = document.getElementById('splash');
+  if (!initialRoot) return;
+  /* 缓存初始无状态 DOM，供主页「返回启动页」重新挂载使用。 */
+  const templateNode = initialRoot.cloneNode(true);
+  let activeMount = null;
+  /* 跨挂载缓存：木星 46 万像素 UV/光照预计算、刻度尺、星图、冰原与字标离线画布。
+     返回启动页时直接复用，避免每次点击都触发 50–60ms 的同步长任务。 */
+  const cache = {
+    globe: null, texture: null, frame: null, uv: null, light: null,
+    ruler: null, word: null, starsKey: '', stars: null, terrainKey: '', terrain: null,
+  };
 
-  /* ?splash=0 跳过启动页：直接摘节点，不跑动画也不起 canvas 循环。
-     调试、截图、自动化验证都用这个参数。 */
-  if (/[?&]splash=0\b/.test(location.search)) {
-    root.remove();
-    return;
-  }
+  function mount(root, { returning = false } = {}) {
+    if (!root) return null;
+    if (activeMount && !activeMount.disposed) {
+      if (activeMount.root.isConnected) return activeMount.api;
+      activeMount.dispose();
+    }
 
-  const $ = (s) => root.querySelector(s);
-  const TAU = Math.PI * 2;
+    let disposed = false;
+    const ac = new AbortController();
+    const timers = new Set();
+    const later = (fn, ms) => {
+      const id = setTimeout(() => { timers.delete(id); fn(); }, ms);
+      timers.add(id);
+      return id;
+    };
 
-  /* 强调色读 token，不写死：壳已把 --yellow 统一成 --ef-signal 的别名（v21），
-     启动页原来硬编码 #ffed00，是页面上第二个黄色。 */
-  const css = getComputedStyle(document.documentElement);
-  const yellow = (css.getPropertyValue('--ef-signal') || '').trim() || '#fffa00';
-  const white = '#e8ebef';
-  const yellowRgb = yellow.startsWith('#') && yellow.length === 7
-    ? [1, 3, 5].map((i) => parseInt(yellow.slice(i, i + 2), 16))
-    : [255, 250, 0];
-  const yellowA = (a) => `rgba(${yellowRgb[0]},${yellowRgb[1]},${yellowRgb[2]},${a})`;
+    const $ = (s) => root.querySelector(s);
+    const TAU = Math.PI * 2;
 
-  const scene = new Image();
-  const map = new Image();
-  scene.src = './assets/splash-scene.png';
-  /* 木星贴图走 data URI：project() 要对贴图做 getImageData，
-     file:// 下的本地图片会污染 canvas 抛 SecurityError。 */
-  map.src = window.__europaSplashMap || './assets/splash-jupiter-map.png';
+    /* 强调色读 token，不写死：壳已把 --yellow 统一成 --ef-signal 的别名（v21），
+       启动页原来硬编码 #ffed00，是页面上第二个黄色。 */
+    const css = getComputedStyle(document.documentElement);
+    const yellow = (css.getPropertyValue('--ef-signal') || '').trim() || '#fffa00';
+    const white = '#e8ebef';
+    const yellowRgb = yellow.startsWith('#') && yellow.length === 7
+      ? [1, 3, 5].map((i) => parseInt(yellow.slice(i, i + 2), 16))
+      : [255, 250, 0];
+    const yellowA = (a) => `rgba(${yellowRgb[0]},${yellowRgb[1]},${yellowRgb[2]},${a})`;
 
-  const sky = $('#sp-sky').getContext('2d');
-  const ice = $('#sp-ice').getContext('2d');
-  const wave = $('#sp-wave').getContext('2d');
+    const scene = new Image();
+    const map = new Image();
+    scene.src = './assets/splash-scene.png';
+    /* 木星贴图走 data URI：project() 要对贴图做 getImageData，
+       file:// 下的本地图片会污染 canvas 抛 SecurityError。 */
+    map.src = window.__europaSplashMap || './assets/splash-jupiter-map.png';
 
-  let W, H, R, portrait;
-  let elapsed = 0, rate = 1, last = 0;
-  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let animation = 0;
-  let clockTimer = 0;
+    const sky = $('#sp-sky').getContext('2d');
+    const ice = $('#sp-ice').getContext('2d');
+    const wave = $('#sp-wave').getContext('2d');
+
+    let W, H, R, portrait;
+    let elapsed = 0, rate = 1, last = 0;
+    let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let animation = 0;
+    let clockTimer = 0;
 
   const surface = (w, h) => {
     const c = document.createElement('canvas');
@@ -67,29 +85,33 @@
   }
 
   function ruler() {
-    const c = $('#sp-scale').getContext('2d');
-    c.textAlign = 'center';
-    c.font = '26px monospace';
-    c.fillStyle = white;
-    for (let i = -75; i <= 75; i++) {
-      const x = 725 + i * 9.4, major = i % 24 === 0;
-      if (major) c.fillText(String((360 + 30 * i / 24) % 360).padStart(3, '0') + '°', x, 54);
-      line(c, [x, 91, x, major ? 64 : i % 6 === 0 ? 75 : 84], major ? '#ffffffac' : '#ffffff60', major ? 2 : 1);
+    if (!cache.ruler) {
+      const c = surface(1450, 110);
+      c.textAlign = 'center';
+      c.font = '26px monospace';
+      c.fillStyle = white;
+      for (let i = -75; i <= 75; i++) {
+        const x = 725 + i * 9.4, major = i % 24 === 0;
+        if (major) c.fillText(String((360 + 30 * i / 24) % 360).padStart(3, '0') + '°', x, 54);
+        line(c, [x, 91, x, major ? 64 : i % 6 === 0 ? 75 : 84], major ? '#ffffffac' : '#ffffff60', major ? 2 : 1);
+      }
+      line(c, [0, 91, 1450, 91], '#ffffff4d');
+      c.fillStyle = yellow;
+      c.beginPath();
+      c.moveTo(714, 10);
+      c.lineTo(736, 10);
+      c.lineTo(725, 29);
+      c.fill();
+      cache.ruler = c.canvas;
     }
-    line(c, [0, 91, 1450, 91], '#ffffff4d');
-    c.fillStyle = yellow;
-    c.beginPath();
-    c.moveTo(714, 10);
-    c.lineTo(736, 10);
-    c.lineTo(725, 29);
-    c.fill();
+    $('#sp-scale').getContext('2d').drawImage(cache.ruler, 0, 0);
   }
 
-  /* 逆正交投影。缓存可见半球与其固定光照。 */
-  const globe = surface(680, 680);
-  let texture, frame, uv, light;
+  /* 逆正交投影。可见半球纹理、UV 与固定光照跨挂载复用。 */
+  const globe = cache.globe || (cache.globe = surface(680, 680));
 
   function project() {
+    if (cache.texture) return;
     const tex = surface(map.width, map.height);
     tex.drawImage(map, 0, 0);
     /* 在经度接缝处交叉淡出一条窄带。 */
@@ -102,12 +124,12 @@
     edge.fillStyle = blend;
     edge.fillRect(0, 0, 74, map.height);
     tex.drawImage(edge.canvas, 0, 0);
-    texture = tex.getImageData(0, 0, map.width - 74, map.height).data;
+    const texture = tex.getImageData(0, 0, map.width - 74, map.height).data;
 
     const n = globe.canvas.width, half = n / 2;
-    frame = globe.createImageData(n, n);
-    uv = new Float32Array(n * n);
-    light = new Uint16Array(n * n);
+    const frame = globe.createImageData(n, n);
+    const uv = new Float32Array(n * n);
+    const light = new Uint16Array(n * n);
     const tilt = -.165, co = Math.cos(tilt), si = Math.sin(tilt);
     for (let i = 0; i < n * n; i++) {
       const x = (i % n + .5 - half) / half, y = (Math.floor(i / n) + .5 - half) / half;
@@ -120,9 +142,14 @@
       light[i] = Math.round((.036 + .97 * Math.pow(l, .87)) * (.67 + .33 * z) * 256);
       frame.data[i * 4 + 3] = Math.round(255 * Math.min(1, q * 135));
     }
+    cache.texture = texture;
+    cache.frame = frame;
+    cache.uv = uv;
+    cache.light = light;
   }
 
   function spin(t) {
+    const { texture, frame, uv, light } = cache;
     const p = frame.data, w = map.width - 74, shift = (1 - (t / 101) % 1) * w;
     for (let i = 0; i < uv.length; i++) {
       const gain = light[i];
@@ -138,8 +165,6 @@
     globe.putImageData(frame, 0, 0);
   }
 
-  let stars;
-
   function resize() {
     W = innerWidth;
     H = innerHeight;
@@ -151,26 +176,40 @@
       c.canvas.height = Math.round(H * ratio);
       c.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
-    stars = surface(sky.canvas.width, Math.ceil(.6 * H * ratio));
-    stars.scale(ratio, ratio);
-    const bg = stars.createRadialGradient(W * .48, H * .4, 0, W * .48, H * .38, W * .9);
-    bg.addColorStop(0, '#1a1c1f');
-    bg.addColorStop(1, '#0c0e12');
-    stars.fillStyle = bg;
-    stars.fillRect(0, 0, W, H);
-    let seed = 88;
-    const rand = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
-    for (let i = 0; i < W * H / 400; i++) {
-      stars.fillStyle = 'rgba(215,221,232,' + (.07 + rand() ** 4 * .52) + ')';
-      const r = rand() ** 4 * 1.05 + .24;
-      stars.fillRect(rand() * W, rand() * H * .57, r, r);
+    /* 星图与冰原只跟视口尺寸/DPR 有关，跨挂载复用，返回启动页不再重跑数千次 fillRect。 */
+    const key = `${W}|${H}|${ratio}`;
+    if (cache.starsKey !== key) {
+      const stars = surface(sky.canvas.width, Math.ceil(.6 * H * ratio));
+      stars.scale(ratio, ratio);
+      const bg = stars.createRadialGradient(W * .48, H * .4, 0, W * .48, H * .38, W * .9);
+      bg.addColorStop(0, '#1a1c1f');
+      bg.addColorStop(1, '#0c0e12');
+      stars.fillStyle = bg;
+      stars.fillRect(0, 0, W, H);
+      let seed = 88;
+      const rand = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+      for (let i = 0; i < W * H / 400; i++) {
+        stars.fillStyle = 'rgba(215,221,232,' + (.07 + rand() ** 4 * .52) + ')';
+        const r = rand() ** 4 * 1.05 + .24;
+        stars.fillRect(rand() * W, rand() * H * .57, r, r);
+      }
+      for (const [a, b] of [[.108, .15], [.743, .124], [.856, .44], [.064, .34], [.582, .385]]) {
+        const x = W * a, y = H * b;
+        line(stars, [x - 7, y, x + 7, y], '#ffffff52');
+        line(stars, [x, y - 7, x, y + 7], '#ffffff52');
+      }
+      cache.starsKey = key;
+      cache.stars = stars.canvas;
     }
-    for (const [a, b] of [[.108, .15], [.743, .124], [.856, .44], [.064, .34], [.582, .385]]) {
-      const x = W * a, y = H * b;
-      line(stars, [x - 7, y, x + 7, y], '#ffffff52');
-      line(stars, [x, y - 7, x, y + 7], '#ffffff52');
+    if (cache.terrainKey !== key) {
+      terrain();
+      const copy = surface(ice.canvas.width, ice.canvas.height);
+      copy.drawImage(ice.canvas, 0, 0);
+      cache.terrainKey = key;
+      cache.terrain = copy.canvas;
+    } else {
+      ice.drawImage(cache.terrain, 0, 0, W, H);
     }
-    terrain();
     draw();
   }
 
@@ -259,7 +298,7 @@
   function draw() {
     const t = elapsed, c = sky;
     c.clearRect(0, 0, W, H);
-    c.drawImage(stars.canvas, 0, 0, W, .6 * H);
+    c.drawImage(cache.stars, 0, 0, W, .6 * H);
     const phase = TAU * t / 148, px = (portrait ? .387 : .285) + (portrait ? .046 : .085) * Math.sin(phase);
     const x = W * px, y = planetPath(px);
     spin(t);
@@ -340,44 +379,71 @@
     $('#sp-panel').hidden = !open;
   }
 
-  /* ---------- 退场 ---------- */
+  /* ---------- 退场与销毁 ---------- */
 
   let leaving = false;
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    ac.abort();
+    cancelAnimationFrame(animation);
+    clearInterval(clockTimer);
+    timers.forEach(clearTimeout);
+    timers.clear();
+    if (audio) {
+      try { audio.close(); } catch (_) { /* already closed */ }
+      audio = null;
+    }
+    if (root.isConnected) root.remove();
+    document.documentElement.classList.remove('sp-entering', 'sp-returning');
+    if (activeMount && activeMount.root === root) activeMount = null;
+  }
 
   function stop() {
     cancelAnimationFrame(animation);
     clearInterval(clockTimer);
-    if (audio && !muted) {
-      gain.gain.setTargetAtTime(0, audio.currentTime, .12);
-      setTimeout(() => audio.close(), 600);
+    if (audio) {
+      if (!muted) gain.gain.setTargetAtTime(0, audio.currentTime, .12);
+      later(() => {
+        if (audio) {
+          try { audio.close(); } catch (_) { /* already closed */ }
+          audio = null;
+        }
+      }, 600);
     }
   }
 
   function leave() {
     if (leaving) return;
-    leaving = true;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /* 退回过渡还没结束就点了「进入酒馆」：立即取消返回收尾定时器并落到基准样式，
+       从当前画面平滑转入推入，不再拦截这次点击。 */
+    if (root.classList.contains('is-returning')) {
+      root.classList.remove('is-returning');
+      document.documentElement.classList.remove('sp-returning');
+      void root.offsetWidth;
+    }
+    leaving = true;
     stop();
+    ac.abort();
     if (reduced) {
-      root.remove();
+      dispose();
       return;
     }
     root.classList.add('is-leaving');
     document.documentElement.classList.add('sp-entering');
     /* 1.15s 推入 + .55s 淡出尾巴，留到 1.9s 再摘掉节点。 */
-    setTimeout(() => {
-      root.remove();
-      document.documentElement.classList.remove('sp-entering');
-    }, 1900);
+    later(() => dispose(), 1900);
   }
 
-  /* ---------- 事件 ---------- */
+  /* ---------- 事件（全部挂到 AbortSignal，dispose 时一次解绑，不留孤儿监听） ---------- */
 
   $('#sp-gear').onclick = () => panel($('#sp-panel').hidden);
   document.addEventListener('click', (e) => {
     if (leaving || !e.target.closest('#sp-gear,#sp-panel')) return;
     panel(false);
-  });
+  }, { signal: ac.signal });
   $('#sp-pause').onclick = toggle;
   root.querySelectorAll('[data-speed]').forEach((b) => {
     b.onclick = () => {
@@ -396,7 +462,7 @@
     if (e.target.closest('a,button')) return;
     if (e.key === 'Enter') $('#sp-enter').click();
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
-  });
+  }, { signal: ac.signal });
 
   let audio, gain, muted = true;
   $('#sp-sound').onclick = () => {
@@ -422,20 +488,84 @@
     $('#sp-time').textContent = 'UTC  ' + new Date().toISOString().slice(11, 19);
   }
 
+  const ctrl = {
+    root,
+    get disposed() { return disposed; },
+    get leaving() { return leaving; },
+    dispose,
+    api: { leave, dispose },
+  };
+  activeMount = ctrl;
+
+  if (returning) {
+    root.classList.add('is-returning');
+    document.documentElement.classList.add('sp-returning');
+    later(() => {
+      if (disposed || leaving) return;
+      root.classList.remove('is-returning');
+      document.documentElement.classList.remove('sp-returning');
+      $('#sp-enter')?.focus({ preventScroll: true });
+    }, 1520);
+  }
+
   utc();
   clockTimer = setInterval(utc, 1000);
   ruler();
   update();
 
-  Promise.all([scene.decode(), map.decode()]).then(() => {
-    $('#sp-word').getContext('2d').drawImage(scene, 1132, 606, 575, 83, 0, 0, 575, 83);
+  const ready = () => {
+    if (disposed) return;
+    if (!cache.word) {
+      const c = surface(575, 83);
+      c.drawImage(scene, 1132, 606, 575, 83, 0, 0, 575, 83);
+      cache.word = c.canvas;
+    }
+    $('#sp-word').getContext('2d').drawImage(cache.word, 0, 0);
     project();
     resize();
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', resize, { signal: ac.signal });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) restart();
       if (audio && !muted) document.hidden ? audio.suspend() : audio.resume();
-    });
-    restart();
-  });
+    }, { signal: ac.signal });
+    if (returning) {
+      /* 拉回过渡期间保留一帧静态观测画面，等 HUD 复位后再恢复 30fps 自转，
+         避免 1.5s 内反复跑 46 万像素 spin() 与全屏重绘。 */
+      later(() => { if (!disposed && !leaving && !paused) restart(); }, 1520);
+    } else {
+      restart();
+    }
+  };
+  /* 图片已解码时同步出图，避免返回过渡首帧出现空白 canvas。 */
+  if (scene.complete && map.complete && scene.naturalWidth && map.naturalWidth) ready();
+  else Promise.all([scene.decode(), map.decode()]).then(ready, () => {});
+
+  return ctrl.api;
+  }
+
+  /* ?splash=0 跳过启动页：直接摘节点，不跑动画也不起 canvas 循环。
+     调试、截图、自动化验证都用这个参数。手动点「返回启动页」不受它限制。 */
+  if (/[?&]splash=0\b/.test(location.search)) {
+    initialRoot.remove();
+  } else {
+    mount(initialRoot);
+  }
+
+  /* 供主页「关闭 / 返回启动页」按钮调用。过渡曲线定义在 splash.css：
+     html.sp-returning（主页退场）+ .splash.is-returning（镜头拉回 + HUD 复位）。
+     过渡期间根节点正常吃鼠标（不穿透到主页按钮），「进入酒馆」随时可点打断。 */
+  window.EuropaSplash = {
+    isActive: () => Boolean(activeMount && !activeMount.disposed && !activeMount.leaving && activeMount.root.isConnected),
+    enter({ returning = false } = {}) {
+      document.documentElement.classList.remove('sp-entering', 'sp-returning');
+      if (activeMount && !activeMount.disposed) activeMount.dispose();
+      activeMount = null;
+      document.querySelectorAll('#splash').forEach((el) => el.remove());
+
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const root = templateNode.cloneNode(true);
+      document.body.prepend(root);
+      return mount(root, { returning: returning && !reduced });
+    },
+  };
 })();

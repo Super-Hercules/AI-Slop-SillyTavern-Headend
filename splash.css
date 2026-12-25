@@ -24,6 +24,15 @@ html.sp-off .splash { display: none !important; }
   pointer-events: none;
   transform-origin: 50% 55%; /* 地平线在 54.8% 处，推入时以它为灭点 */
 }
+/* 推入/拉回时的柔光提亮：纯 opacity 合成层，替代原先每帧全屏高斯模糊。 */
+.sp-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, rgba(232, 240, 245, .34), rgba(232, 240, 245, 0) 68%);
+  opacity: 0;
+}
 
 #sp-sky, #sp-ice, .sp-screen { position: absolute; width: 100%; height: 100%; inset: 0; }
 .sp-screen {
@@ -236,7 +245,7 @@ html.sp-off .splash { display: none !important; }
   transition: transform .34s var(--ef-mech), opacity .26s ease;
 }
 .sp-scene {
-  transition: transform 1.15s var(--ef-mech), filter .9s ease, opacity .55s ease .5s;
+  transition: opacity .9s ease .15s;
 }
 
 /* 根底色必须让位：否则 .sp-scene 淡出后露出的是 #131518 这层黑底而不是主页，
@@ -246,11 +255,15 @@ html.sp-off .splash { display: none !important; }
 .splash.is-leaving .sp-footer { transform: translateY(130%); opacity: 0; }
 .splash.is-leaving .sp-main { transform: translateY(18px); opacity: 0; }
 .splash.is-leaving .sp-panel { opacity: 0; }
-/* 镜头推入：以地平线为灭点放大，同时虚化提亮，最后淡出让位给主页背景 */
-.splash.is-leaving .sp-scene {
-  transform: scale(1.85);
-  filter: blur(14px) brightness(1.35);
-  opacity: 0;
+/* 镜头推入：场景画布只做 opacity 交叉溶解，纵深由主页背景 sp-home-bg 的缩放承担。
+   全屏 blur 或对三张全屏 canvas 做 scale 都会每帧重光栅化数百万像素（实测压到 ~30fps），
+   纯合成层柔光 + 背景缩放则稳定 60fps。 */
+.splash.is-leaving .sp-scene { opacity: 0; }
+.splash.is-leaving .sp-scene::after { animation: sp-haze-out 1.15s var(--ef-mech) both; }
+@keyframes sp-haze-out {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* 主页元素错峰入场。translate 用独立属性，不会覆盖 .composer 的 translateX(-50%)、
@@ -283,4 +296,80 @@ html.sp-entering .corner-mark { animation: sp-fade .7s ease .7s both; }
   .splash.is-leaving .sp-header,
   .splash.is-leaving .sp-footer,
   .splash.is-leaving .sp-main { transform: none; }
+}
+
+/* ---------- 返回启动页：主页机械退场 → 镜头拉回冰原 → HUD 通电复位 ----------
+   与「进入酒馆」的镜头推入互为逆过程。启动页根底色先透明，拉回画面的前半段与
+   主页交叉溶解，避免 .sp-scene 淡入时露出黑底；1.52s 两者一起摘类时画面已全不透明。 */
+/* 不吃鼠标穿透到主页按钮（pointer-events: none 会让用户点在主页下方的按钮上）；
+   也不锁 leave，按钮一露出来就能点。 */
+.splash.is-returning { pointer-events: auto; background: transparent; }
+.splash.is-returning .sp-scene { animation: sp-scene-in 1.05s var(--ef-mech) both; }
+.splash.is-returning .sp-header { animation: sp-hud-top .46s var(--ef-snap) .78s both; }
+.splash.is-returning .sp-footer { animation: sp-hud-bottom .46s var(--ef-snap) .84s both; }
+.splash.is-returning .sp-main { animation: sp-hud-main .48s var(--ef-snap) .9s both; }
+.splash.is-returning .sp-panel { animation: sp-fade .35s ease 1s both; }
+
+.splash.is-returning .sp-scene::after { animation: sp-haze-in 1.2s var(--ef-mech) both; }
+@keyframes sp-haze-in {
+  from { opacity: .85; }
+  to { opacity: 0; }
+}
+@keyframes sp-scene-in {
+  from { opacity: 0; }
+  35% { opacity: 1; }
+  to { opacity: 1; }
+}
+@keyframes sp-hud-top {
+  from { opacity: 0; transform: translateY(-110%); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sp-hud-bottom {
+  from { opacity: 0; transform: translateY(110%); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sp-hud-main {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+html.sp-returning body::before { animation: sp-home-bg-out 1.05s var(--ef-mech) both; }
+html.sp-returning body::after { animation: sp-fade-out .65s ease both; }
+html.sp-returning .top-shell { animation: sp-home-top-out .48s var(--ef-mech) both; }
+html.sp-returning .home-shell { animation: sp-home-main-out .58s var(--ef-mech) both; }
+html.sp-returning .composer { animation: sp-home-composer-out .52s var(--ef-mech) .05s both; }
+html.sp-returning .world-mark,
+html.sp-returning .corner-mark { animation: sp-fade-out .5s ease both; }
+
+@keyframes sp-home-bg-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(.94); }
+}
+@keyframes sp-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sp-home-top-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 -28px; }
+}
+@keyframes sp-home-main-out {
+  from { opacity: 1; translate: 0 0; scale: 1; }
+  to { opacity: 0; translate: 0 -14px; scale: .96; }
+}
+@keyframes sp-home-composer-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 26px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash.is-returning .sp-scene,
+  .splash.is-returning .sp-header,
+  .splash.is-returning .sp-footer,
+  .splash.is-returning .sp-main,
+  .splash.is-returning .sp-panel { animation: none !important; }
+  html.sp-returning body::before,
+  html.sp-returning body::after,
+  html.sp-returning .top-shell,
+  html.sp-returning .home-shell,
+  html.sp-returning .composer,
+  html.sp-returning .world-mark,
+  html.sp-returning .corner-mark { animation: none !important; }
 }
