@@ -4,7 +4,7 @@
 
 ## 汉文
 
-顾名思义，这是一个人工智能拉的史（AI SLOP），也是 [SillyTavern](https://docs.sillytavern.app/) 的一个前端。目前，我们（我和我的大语言模型朋友们）只完成了整个项目的约15%😠。但我们 100% 遵守了原代码（真的吗？），并且选用了 [终末地设计技能](https://github.com/hhikr/endfield-ui-skill) 来美化界面并重新安排了设置菜单。
+顾名思义，这是一个人工智能拉的史（AI SLOP），也是 [SillyTavern](https://docs.sillytavern.app/) 的一个前端。目前，我们（我和我的大语言模型朋友们）只完成了整个项目的约15%😠。但我们 100% 遵守了原代码（真的吗？），并且选用了[终末地设计技能](https://github.com/hhikr/endfield-ui-skill)和[命运2风格](https://www.bungie.net/7/zh-chs/Destiny)来美化界面并重新安排了设置菜单。
 
 ### 项目层次
 
@@ -32,7 +32,7 @@
 
 ## English
 
-As the name said, this is AI SLOP and a headend for [SillyTavern](https://docs.sillytavern.app/).At the moment, we (me and my LLM friends) only have created about 15% of the whole project😠.But we are 100% following the original code(really?), even though I chose the [endfield-ui](https://github.com/hhikr/endfield-ui-skill) skill to polished it and rearranged the setting menu.
+As the name said, this is AI SLOP and a headend for [SillyTavern](https://docs.sillytavern.app/).At the moment, we (me and my LLM friends) only have created about 15% of the whole project😠.But we are 100% following the original code(really?), even though I chose the [endfield-ui-skill](https://github.com/hhikr/endfield-ui-skill) and [style of Destiny 2](https://www.bungie.net/7/en/Destiny) to polished it and rearranged the setting menu.
 
 ### Project layout
 
