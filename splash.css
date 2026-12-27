@@ -24,7 +24,7 @@ html.sp-off .splash { display: none !important; }
   pointer-events: none;
   transform-origin: 50% 55%; /* 地平线在 54.8% 处，推入时以它为灭点 */
 }
-/* 推入/拉回时的柔光提亮：纯 opacity 合成层，替代原先每帧全屏高斯模糊。 */
+/* 返回时的柔光。进入时直接淡出合成后的静帧。 */
 .sp-scene::after {
   content: '';
   position: absolute;
@@ -255,21 +255,14 @@ html.sp-off .splash { display: none !important; }
 .splash.is-leaving .sp-footer { transform: translateY(130%); opacity: 0; }
 .splash.is-leaving .sp-main { transform: translateY(18px); opacity: 0; }
 .splash.is-leaving .sp-panel { opacity: 0; }
-/* 镜头推入：场景画布只做 opacity 交叉溶解，纵深由主页背景 sp-home-bg 的缩放承担。
-   全屏 blur 或对三张全屏 canvas 做 scale 都会每帧重光栅化数百万像素（实测压到 ~30fps），
-   纯合成层柔光 + 背景缩放则稳定 60fps。 */
+/* 启动场景只淡出一次。主页背景负责缩放，暗角随背景显露。 */
 .splash.is-leaving .sp-scene { opacity: 0; }
-.splash.is-leaving .sp-scene::after { animation: sp-haze-out 1.15s var(--ef-mech) both; }
-@keyframes sp-haze-out {
-  0% { opacity: 0; }
-  50% { opacity: 1; }
-  100% { opacity: 0; }
-}
+/* Let the compositor fade a single canvas, without the full-screen scanline overlay. */
+.splash.is-leaving .sp-screen { display: none; }
 
 /* 主页元素错峰入场。translate 用独立属性，不会覆盖 .composer 的 translateX(-50%)、
    .corner-mark--right 的 scaleX(-1)。 */
 html.sp-entering body::before { animation: sp-home-bg 1.2s var(--ef-mech) .12s both; }
-html.sp-entering body::after { animation: sp-fade .9s ease .2s both; }
 html.sp-entering .top-shell { animation: sp-rise .62s var(--ef-snap) .34s both; }
 html.sp-entering .home-shell { animation: sp-rise .7s var(--ef-snap) .46s both; }
 html.sp-entering .composer { animation: sp-rise .7s var(--ef-snap) .58s both; }

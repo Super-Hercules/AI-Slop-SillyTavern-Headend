@@ -422,7 +422,6 @@
     if (root.classList.contains('is-returning')) {
       root.classList.remove('is-returning');
       document.documentElement.classList.remove('sp-returning');
-      void root.offsetWidth;
     }
     leaving = true;
     stop();
@@ -431,17 +430,24 @@
       dispose();
       return;
     }
+    // Freeze the two canvas layers at device resolution. The sky canvas belongs
+    // to this mount only, so returning still gets the clean cached terrain.
+    if (W && H) {
+      sky.resetTransform();
+      sky.drawImage(ice.canvas, 0, 0);
+      ice.canvas.hidden = true;
+    }
     root.classList.add('is-leaving');
     document.documentElement.classList.add('sp-entering');
-    /* 1.15s 推入 + .55s 淡出尾巴，留到 1.9s 再摘掉节点。 */
-    later(() => dispose(), 1900);
+    // The last corner marks finish at 1.4 s.
+    later(dispose, 1500);
   }
 
   /* ---------- 事件（全部挂到 AbortSignal，dispose 时一次解绑，不留孤儿监听） ---------- */
 
   $('#sp-gear').onclick = () => panel($('#sp-panel').hidden);
   document.addEventListener('click', (e) => {
-    if (leaving || !e.target.closest('#sp-gear,#sp-panel')) return;
+    if (leaving || e.target.closest('#sp-gear,#sp-panel')) return;
     panel(false);
   }, { signal: ac.signal });
   $('#sp-pause').onclick = toggle;
@@ -514,7 +520,7 @@
   update();
 
   const ready = () => {
-    if (disposed) return;
+    if (disposed || leaving) return;
     if (!cache.word) {
       const c = surface(575, 83);
       c.drawImage(scene, 1132, 606, 575, 83, 0, 0, 575, 83);

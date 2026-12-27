@@ -5,6 +5,8 @@ const responseFloat = document.querySelector('#response-float');
 const responseModuleButton = document.querySelector('[data-shell-action="AI 响应配置"]');
 const apiFloat = document.querySelector('#api-float');
 const apiModuleButtons = [...document.querySelectorAll('[data-shell-action="API 连接"]')];
+const bgFloat = document.querySelector('#bg-float');
+const bgModuleButton = document.querySelector('#backgrounds-button');
 const apiDragHandle = apiFloat?.querySelector('[data-api-drag-handle]');
 const responseDragHandle = responseFloat?.querySelector('[data-drag-handle]');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,7 +15,7 @@ const floatCloseTimers = new WeakMap();
 /* Panels coexist, so they need three things a single panel does not: a slot each
    (so they do not stack on the same spot), a z-order (so the one you touched is
    on top), and a way back to the automatic slot once you have dragged one away. */
-const floatPanels = [responseFloat, apiFloat].filter(Boolean);
+const floatPanels = [responseFloat, apiFloat, bgFloat].filter(Boolean);
 const floatUserPos = new WeakMap();
 const floatUserSize = new WeakMap();
 const floatBaseSize = new WeakMap();
@@ -88,6 +90,11 @@ function floatSlots(count, vw, vh) {
   const headerBottom = Math.round(document.querySelector('.top-shell')?.getBoundingClientRect().bottom ?? 72);
   const top = compact ? headerBottom + 8 : 72;
   const gap = 16;
+  // On wide screens the first undocked window gets space beside the transcript.
+  if (document.body.classList.contains('reading-split')) {
+    const left = document.querySelector('#sheld').getBoundingClientRect().right + gap;
+    return [{ left, top, width: vw - left - gap, maxHeight: vh - top - gap }];
+  }
   const width = compact ? vw - 16 : Math.min(920, vw - 32);
   if (count < 2) {
     return [{ left: (vw - width) / 2, top, width, maxHeight: vh - top - (compact ? 8 : 16) }];
@@ -128,6 +135,9 @@ function computeFloatScale(element, width, height) {
 
 function layoutFloats() {
   const open = floatPanels.filter(isFloatOpen);
+  document.body.classList.toggle('reading-split',
+    document.body.classList.contains('in-chat') && window.innerWidth >= 1200 &&
+    open.length === 1 && !floatUserPos.has(open[0]) && !floatUserSize.has(open[0]));
   if (!open.length) return;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -170,7 +180,7 @@ function layoutFloats() {
 /* The rail marks which panels are open. It never marks a module that opens
    nothing, because yellow there would mean "selected" rather than "open". */
 function syncRailState() {
-  [[responseFloat, responseModuleButton], [apiFloat, apiModuleButtons]].forEach(([float, buttons]) => {
+  [[responseFloat, responseModuleButton], [apiFloat, apiModuleButtons], [bgFloat, [bgModuleButton]]].forEach(([float, buttons]) => {
     const open = isFloatOpen(float);
     const list = buttons ? (Array.isArray(buttons) ? buttons : [buttons]) : [];
     list.forEach((button) => {
@@ -182,7 +192,11 @@ function syncRailState() {
 }
 
 function showStatus(message) {
-  status.textContent = '空壳状态  ·  ' + message + '  ·  功能待接入';
+  notifyShell('空壳状态  ·  ' + message + '  ·  功能待接入');
+}
+
+function notifyShell(message) {
+  status.textContent = message;
   status.classList.add('is-visible');
   clearTimeout(statusTimer);
   statusTimer = setTimeout(() => status.classList.remove('is-visible'), 1800);
@@ -210,6 +224,24 @@ function closeApiFloat() {
   if (!isFloatOpen(apiFloat)) return;
   closeFloat(apiFloat);
   apiModuleButtons[0]?.focus({ preventScroll: true });
+}
+
+function openBgFloat() {
+  if (!bgFloat || isFloatOpen(bgFloat)) return;
+  showFloat(bgFloat);
+  bgFloat.querySelector('[data-bg-action="close"]')?.focus({ preventScroll: true });
+}
+
+function closeBgFloat() {
+  if (!isFloatOpen(bgFloat)) return;
+  closeFloat(bgFloat);
+  bgModuleButton?.focus({ preventScroll: true });
+}
+
+function toggleBgFloat() {
+  if (!bgFloat) return;
+  if (isFloatOpen(bgFloat)) closeBgFloat();
+  else openBgFloat();
 }
 
 /* AI response configuration console, wired to the native #ai_response_configuration markup. */
@@ -1068,6 +1100,7 @@ function wireFloatResize(element) {
 
 wireFloatDrag(responseFloat, responseDragHandle);
 wireFloatDrag(apiFloat, apiDragHandle);
+wireFloatDrag(bgFloat, document.getElementById('bg-float-chrome'));
 floatPanels.forEach(wireFloatResize);
 
 /* Touching a panel brings it to the front; the window size re-runs the slots. */
@@ -1339,6 +1372,10 @@ responseFloat?.querySelector('[data-float-action="pin"]')?.addEventListener('cli
 document.querySelectorAll('[data-shell-action]').forEach((button) => {
   button.addEventListener('click', () => {
     const label = button.dataset.shellAction || '此按钮';
+    if (label === '临时聊天') {
+      conversation.open('temporary');
+      return;
+    }
     if (label === 'API 连接') {
       if (isFloatOpen(apiFloat)) {
         closeApiFloat();
@@ -1359,6 +1396,11 @@ document.querySelectorAll('[data-shell-action]').forEach((button) => {
       }
       return;
     }
+    if (label === '背景选择') {
+      toggleBgFloat();
+      notifyShell(isFloatOpen(bgFloat) ? '打开背景库' : '关闭背景库');
+      return;
+    }
     if (label === '关闭') {
       if (window.EuropaSplash && !window.EuropaSplash.isActive()) {
         floatPanels.filter(isFloatOpen).forEach((el) => closeFloat(el));
@@ -1377,12 +1419,511 @@ document.addEventListener('keydown', (event) => {
   if (!open.length) return;
   const top = open.reduce((a, b) => (Number(b.style.zIndex || 0) > Number(a.style.zIndex || 0) ? b : a));
   if (top === apiFloat) closeApiFloat();
+  else if (top === bgFloat) closeBgFloat();
   else closeResponseFloat();
 });
 
-document.querySelector('#message-form').addEventListener('submit', (event) => {
-  event.preventDefault();
+(() => {
+  const form = document.querySelector('#message-form');
   const input = document.querySelector('#message-input');
-  showStatus(input.value.trim() ? '消息发送' : '发送');
-  input.value = '';
-});
+  const expand = document.querySelector('#home-expand');
+  const fullHint = input.placeholder;
+  const compact = matchMedia('(max-width: 480px)');
+  function syncHint() {
+    input.placeholder = compact.matches ? '输入消息，/? 获取帮助' : fullHint;
+  }
+  syncHint();
+  compact.addEventListener('change', syncHint);
+
+  function fit() {
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 'px';
+  }
+  function expandInput(on) {
+    form.classList.toggle('expanded', on);
+    expand.setAttribute('aria-pressed', on);
+    expand.title = on ? '收起输入框' : '展开输入框';
+    expand.setAttribute('aria-label', expand.title);
+    fit();
+  }
+  expand.addEventListener('click', () => {
+    expandInput(!form.classList.contains('expanded'));
+    input.focus();
+  });
+  input.addEventListener('input', fit);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing && !event.shiftKey && event.keyCode !== 229) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (document.body.classList.contains('in-chat') || event.key !== 'Escape') return;
+    if (floatPanels.some(isFloatOpen)) return;
+    if (form.classList.contains('expanded')) expandInput(false);
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = input.value.trim();
+    if (!value) return input.focus();
+    if (value === '/?') {
+      notifyShell('Enter 发送 · Shift + Enter 换行 · 左下菜单返回主页');
+      return;
+    }
+    input.value = '';
+    fit();
+    expandInput(false);
+    conversation.open('temporary', value);
+  });
+})();
+
+/* Local, in-memory conversations. Keep the sample separate from the message
+   renderer so a future SillyTavern adapter can supply the same rows. */
+const conversation = (() => {
+  const reader = document.querySelector('#sheld');
+  const chat = reader.querySelector('#chat');
+  const form = reader.querySelector('#send_form');
+  const input = form.querySelector('#send_textarea');
+  const template = document.querySelector('#message_template');
+  const recent = document.querySelector('#open-story');
+  const expand = form.querySelector('#chat-expand');
+  const fullHint = input.placeholder;
+  const compact = matchMedia('(max-width: 480px)');
+  function setHint() {
+    input.placeholder = compact.matches ? '输入消息，/? 获取帮助' : fullHint;
+  }
+  setHint();
+  compact.addEventListener('change', setHint);
+  const message = (user, time, ...variants) => ({ user, time, variants, current: 0 });
+  const sample = () => [
+    message(true, '22:14', '晚星，能听见吗？\n我把无人车停在了裂谷边上。你那边能看到画面吗？'),
+    message(false, '22:15', '「看到了。把灯往左偏一点。」\n耳机里传来一阵细微的电流声。探照灯缓缓扫过冰面，照亮了两行一直延伸到黑暗里的脚印。\n她沉默了几秒。\n「这次出舱的，只有你一个人吗？」'),
+    message(true, '22:16', '我低头看了一眼手边的头盔。\n「我还在舱里。出去的只有那台车。」'),
+    message(false, '22:16',
+      '「那就好。」\n她的声音轻了下来。我正要问她为什么，屏幕上的画面忽然动了一下。\n无人车没动。雪地里却多出了一个脚印。\n「别开门。」\n这一次，声音是从舱门外传来的。',
+      '晚星把两幅画面并排放在我面前。\n「左边是实时画面，右边是六小时前的录像。」\n两行脚印分毫不差。只有右边的画面里，多了一个站在车旁的我。',
+      '「先关掉车灯。」\n黑暗里，两行脚印泛起微弱的光。一点，又一点，像是在给某个人指路。\n「它们往回走了。」')
+  ];
+  const sessions = { story: { rows: sample() }, temporary: { rows: [] } };
+  let session;
+  let menu;
+  let editor;
+  let opener;
+  const textOf = row => row.variants[row.current];
+  const bottom = () => { chat.scrollTop = chat.scrollHeight; };
+
+  function paintText(block, value) {
+    block.replaceChildren();
+    for (const line of value.split('\n')) {
+      const p = document.createElement('p');
+      p.textContent = line || '\u00a0';
+      if (line.startsWith('「')) p.className = 'dialogue';
+      block.append(p);
+    }
+  }
+
+  function updateSwipePosition(el, row) {
+    const count = row.variants.length;
+    el.querySelector('.swipes-counter').textContent = (row.current + 1) + '/' + count;
+    el.style.setProperty('--segment', 100 / count + '%');
+    el.style.setProperty('--progress', 100 * row.current / Math.max(1, count - 1) + '%');
+  }
+
+  function draw() {
+    const fragment = document.createDocumentFragment();
+    session.rows.forEach((row, i) => {
+      const el = template.content.firstElementChild.cloneNode(true);
+      const name = row.user ? '你' : '晚星';
+      el.setAttribute('mesid', i);
+      el.setAttribute('is_user', row.user);
+      el.setAttribute('ch_name', name);
+      el.classList.toggle('has-swipes', i === session.rows.length - 1 && row.variants.length > 1);
+      el.querySelector('.name_text').textContent = name;
+      el.querySelector('.timestamp').textContent = row.time;
+      updateSwipePosition(el, row);
+      paintText(el.querySelector('.mes_text'), textOf(row));
+      fragment.append(el);
+    });
+    chat.replaceChildren(fragment);
+  }
+
+  function fit(field) {
+    field.style.height = 'auto';
+    field.style.height = field.scrollHeight + 'px';
+  }
+
+  function expandInput(on) {
+    form.classList.toggle('expanded', on);
+    expand.setAttribute('aria-pressed', on);
+    expand.title = on ? '收起输入框' : '展开输入框';
+    expand.setAttribute('aria-label', expand.title);
+    fit(input);
+  }
+
+  function hideMenu() {
+    if (!menu) return;
+    menu.hidden = true;
+    menu.previousElementSibling.setAttribute('aria-expanded', 'false');
+    menu = null;
+  }
+
+  function toggleMenu(button, keyboard = false) {
+    const target = button.nextElementSibling;
+    const show = target.hidden;
+    hideMenu();
+    if (!show) return;
+    menu = target;
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    if (keyboard && chat.contains(menu)) menu.querySelector('button').focus({ preventScroll: true });
+  }
+
+  function open(key, initial = '') {
+    opener = document.activeElement;
+    session = sessions[key];
+    document.body.classList.add('in-chat');
+    reader.hidden = false;
+    reader.setAttribute('aria-label', key === 'story' ? '冰下回声' : '临时聊天');
+    input.value = session.draft || '';
+    form.querySelector('[data-chat="reset"]').hidden = key !== 'story';
+    draw();
+    expandInput(false);
+    layoutFloats();
+    bottom();
+    if (initial) send(initial);
+    else if (!session.rows.length) input.focus();
+  }
+
+  function home() {
+    session.draft = input.value;
+    if (session === sessions.story) {
+      recent.querySelector('small').textContent = textOf(session.rows.at(-1)).split('\n').slice(-2).join('').slice(0, 60);
+    }
+    hideMenu();
+    reader.hidden = true;
+    document.body.classList.remove('in-chat');
+    layoutFloats();
+    opener?.focus({ preventScroll: true });
+  }
+
+  function send(value) {
+    if (!value) return input.focus();
+    if (value === '/?') {
+      notifyShell('Enter 发送 · Shift + Enter 换行 · 左下菜单返回主页');
+    } else {
+      const time = new Date().toTimeString().slice(0, 5);
+      session.rows.push(message(true, time, value));
+      draw();
+    }
+    input.value = '';
+    expandInput(false);
+    bottom();
+    input.focus();
+  }
+
+  function edit(el, row) {
+    const block = el.querySelector('.mes_text');
+    const field = document.createElement('textarea');
+    field.className = 'edit_textarea';
+    field.setAttribute('aria-label', '编辑消息');
+    field.value = textOf(row);
+    const bar = document.createElement('div');
+    bar.className = 'edit-actions';
+    for (const [key, label] of [['save', '保存'], ['cancel', '取消']]) {
+      const button = document.createElement('button');
+      button.dataset.chat = key;
+      button.textContent = label;
+      bar.append(button);
+    }
+    block.replaceChildren(field, bar);
+    editor = { field, row, block };
+    field.oninput = () => fit(field);
+    fit(field);
+    field.focus();
+    bar.scrollIntoView({ block: 'nearest' });
+  }
+
+  function finishEdit(save) {
+    const { field, row, block } = editor;
+    if (save && !field.value.trim()) return field.focus();
+    if (save) row.variants[row.current] = field.value;
+    paintText(block, textOf(row));
+    editor = null;
+    block.closest('.mes').querySelector('.mes_edit').focus({ preventScroll: true });
+  }
+
+  function swipe(step) {
+    const el = chat.querySelector('.has-swipes');
+    if (!el || editor) return;
+    const row = session.rows.at(-1);
+    row.current = (row.current + step + row.variants.length) % row.variants.length;
+    paintText(el.querySelector('.mes_text'), textOf(row));
+    updateSwipePosition(el, row);
+    bottom();
+  }
+
+  recent.onclick = () => open('story');
+  let touchStart;
+  chat.addEventListener('touchstart', event => {
+    touchStart = event.touches.length === 1 && event.target.closest('.has-swipes .mes_text')
+      ? event.touches[0] : null;
+  }, { passive: true });
+  chat.addEventListener('touchend', event => {
+    if (!touchStart) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - touchStart.clientX;
+    const dy = end.clientY - touchStart.clientY;
+    touchStart = null;
+    if (Math.abs(dx) > Math.max(56, 2 * Math.abs(dy)) && window.getSelection().isCollapsed) {
+      swipe(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+  document.addEventListener('click', event => {
+    if (menu && !menu.contains(event.target) && !menu.previousElementSibling.contains(event.target)) hideMenu();
+  });
+  reader.addEventListener('click', async event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const action = button.dataset.chat === 'copy' && event.shiftKey ? 'quote' : button.dataset.chat;
+    if (editor && !['save','cancel'].includes(action)) {
+      notifyShell('请先保存或取消编辑');
+      editor.field.focus();
+      return;
+    }
+    if (button.matches('#options_button, #chat-wand') || action === 'more') return toggleMenu(button, event.detail === 0);
+    hideMenu();
+    const el = button.closest('.mes');
+    const row = el && session.rows[Number(el.getAttribute('mesid'))];
+    if (button === expand) {
+      expandInput(!form.classList.contains('expanded'));
+      input.focus();
+    }
+    switch (action) {
+      case 'translate': case 'brush': case 'speak': case 'eye':
+      case 'clip': case 'flag': case 'branch':
+        notifyShell(button.title + ' · 功能待接入');
+        break;
+      case 'home': home(); break;
+      case 'bottom': bottom(); break;
+      case 'reset':
+        if (button.textContent !== '确认重置？') {
+          button.textContent = '确认重置？';
+          toggleMenu(form.querySelector('#options_button'));
+          setTimeout(() => { button.textContent = '重置示例对话'; }, 3000);
+          break;
+        }
+        button.textContent = '重置示例对话';
+        session.rows = sample();
+        draw();
+        bottom();
+        break;
+      case 'prev': swipe(-1); break;
+      case 'next': swipe(1); break;
+      case 'edit': edit(el, row); break;
+      case 'save': case 'cancel': finishEdit(action === 'save'); break;
+      case 'quote': case 'insert': {
+        const value = row ? textOf(row).replace(/^/gm, '> ') + '\n' : button.textContent;
+        input.setRangeText(value, input.selectionStart, input.selectionEnd, 'end');
+        fit(input);
+        input.focus();
+        break;
+      }
+      case 'copy':
+        try {
+          await navigator.clipboard.writeText(textOf(row));
+          notifyShell('已复制消息');
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(el.querySelector('.mes_text'));
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+          notifyShell('已选中文字，请手动复制');
+        }
+        break;
+    }
+  });
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!editor) send(input.value.trim());
+  };
+  input.oninput = () => fit(input);
+  input.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing && !event.shiftKey && event.keyCode !== 229) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  };
+  document.addEventListener('keydown', event => {
+    if (reader.hidden || event.isComposing || floatPanels.some(isFloatOpen)) return;
+    if (event.key === 'Escape') {
+      if (menu) {
+        const trigger = menu.previousElementSibling;
+        hideMenu();
+        trigger.focus({ preventScroll: true });
+      }
+      else if (editor) finishEdit(false);
+      else if (form.classList.contains('expanded')) expandInput(false);
+      else home();
+    } else if (!menu && !event.target.closest('textarea, input, button, select') &&
+               !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      if (event.key === 'ArrowLeft') swipe(-1);
+      if (event.key === 'ArrowRight') swipe(1);
+    }
+  }, true);
+  if (new URLSearchParams(location.search).get('chat') === '1') open('story');
+  return { open };
+})();
+
+
+/* ---- v42 background library (change background image) ----
+   Real controls: select to apply immediately, fitting mode, search/sort,
+   multi-file upload and reset. Shared with chat via --bg-image / --bg-size on body.
+   Kept in memory for this session, consistent with the rest of the shell. */
+(() => {
+  if (!bgFloat) return;
+  const BUILTIN = [{"id":"europa-default","label":"Europa 冰原（默认）","src":"./assets/europa-surface-orbit.png"},{"id":"black","label":"black","src":"./assets/backgrounds/black.jpg"},{"id":"white","label":"white","src":"./assets/backgrounds/white.jpg"},{"id":"bedroom-clean","label":"bedroom clean","src":"./assets/backgrounds/bedroom-clean.jpg"},{"id":"bedroom-cyberpunk","label":"bedroom cyberpunk","src":"./assets/backgrounds/bedroom-cyberpunk.jpg"},{"id":"bedroom-red","label":"bedroom red","src":"./assets/backgrounds/bedroom-red.jpg"},{"id":"bedroom-tatami","label":"bedroom tatami","src":"./assets/backgrounds/bedroom-tatami.jpg"},{"id":"cityscape-medieval-market","label":"cityscape medieval market","src":"./assets/backgrounds/cityscape-medieval-market.jpg"},{"id":"cityscape-medieval-night","label":"cityscape medieval night","src":"./assets/backgrounds/cityscape-medieval-night.jpg"},{"id":"cityscape-postapoc","label":"cityscape postapoc","src":"./assets/backgrounds/cityscape-postapoc.jpg"},{"id":"forest-treehouse-fireworks-air-baloons-by-kallmeflocc","label":"forest treehouse fireworks air baloons (by kallmeflocc)","src":"./assets/backgrounds/forest-treehouse-fireworks-air-baloons-by-kallmeflocc.jpg"},{"id":"japan-classroom-side","label":"japan classroom side","src":"./assets/backgrounds/japan-classroom-side.jpg"},{"id":"japan-classroom","label":"japan classroom","src":"./assets/backgrounds/japan-classroom.jpg"},{"id":"japan-path-cherry-blossom","label":"japan path cherry blossom","src":"./assets/backgrounds/japan-path-cherry-blossom.jpg"},{"id":"japan-university","label":"japan university","src":"./assets/backgrounds/japan-university.jpg"},{"id":"landscape-autumn-great-tree","label":"landscape autumn great tree","src":"./assets/backgrounds/landscape-autumn-great-tree.jpg"},{"id":"landscape-beach-day","label":"landscape beach day","src":"./assets/backgrounds/landscape-beach-day.jpg"},{"id":"landscape-beach-night","label":"landscape beach night","src":"./assets/backgrounds/landscape-beach-night.jpg"},{"id":"landscape-mountain-lake","label":"landscape mountain lake","src":"./assets/backgrounds/landscape-mountain-lake.jpg"},{"id":"landscape-postapoc","label":"landscape postapoc","src":"./assets/backgrounds/landscape-postapoc.jpg"},{"id":"landscape-winter-lake-house","label":"landscape winter lake house","src":"./assets/backgrounds/landscape-winter-lake-house.jpg"},{"id":"royal","label":"royal","src":"./assets/backgrounds/royal.jpg"},{"id":"tavern-day","label":"tavern day","src":"./assets/backgrounds/tavern-day.jpg"}];
+  const FIT_SIZE = { classic: 'cover', cover: 'cover', contain: 'contain', stretch: '100% 100%', center: 'auto' };
+  const grid = bgFloat.querySelector('#bg-grid');
+  const empty = bgFloat.querySelector('#bg-empty');
+  const countEl = bgFloat.querySelector('#bg-count');
+  const currentName = bgFloat.querySelector('#bg-current-name');
+  const filterInput = bgFloat.querySelector('#bg-filter');
+  const sortSelect = bgFloat.querySelector('#bg-sort');
+  const fitSelect = bgFloat.querySelector('#bg-fitting');
+  const uploadBtn = bgFloat.querySelector('#bg-upload-btn');
+  const uploadInput = bgFloat.querySelector('#bg-upload-input');
+  const resetBtn = bgFloat.querySelector('#bg-reset-btn');
+  const customItems = [];
+  let selectedId = 'europa-default';
+  let rendered = false;
+
+  function allItems() { return [...customItems, ...BUILTIN]; }
+  function findItem(id) { return allItems().find((item) => item.id === id); }
+
+  function applyItem(item) {
+    if (!item) return;
+    selectedId = item.id;
+    document.body.style.setProperty('--bg-image', `url("${item.src.replace(/"/g, '%22')}")`);
+    document.body.style.setProperty('--bg-size', FIT_SIZE[fitSelect.value] || 'cover');
+    currentName.textContent = item.label;
+    grid.querySelectorAll('.bg-card').forEach((card) => {
+      const active = card.dataset.bgId === item.id;
+      card.classList.toggle('is-selected', active);
+      card.setAttribute('aria-selected', String(active));
+    });
+  }
+
+  function visibleItems() {
+    const q = filterInput.value.trim().toLowerCase();
+    const list = allItems().filter((item) => !q || item.label.toLowerCase().includes(q) || item.id.includes(q));
+    const customList = customItems.filter((item) => list.includes(item));
+    const builtinList = list.filter((item) => item.id !== 'europa-default' && !customItems.includes(item));
+    const dir = sortSelect.value === 'za' ? -1 : 1;
+    builtinList.sort((a, b) => dir * a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+    customList.sort((a, b) => dir * a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+    const pinnedDefault = (!q || 'europa'.includes(q) || '冰原'.includes(q)) && list.includes(BUILTIN[0]) ? [BUILTIN[0]] : [];
+    return [...pinnedDefault, ...customList, ...builtinList];
+  }
+
+  function makeCard(item) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'bg-card' + (item.id === selectedId ? ' is-selected' : '');
+    card.dataset.bgId = item.id;
+    card.setAttribute('role', 'option');
+    card.setAttribute('aria-selected', String(item.id === selectedId));
+    card.title = item.label;
+
+    const thumb = document.createElement('span');
+    thumb.className = 'bg-card__thumb';
+    const img = document.createElement('img');
+    img.src = item.src;
+    img.alt = item.label;
+    img.loading = 'lazy';
+    const flag = document.createElement('b');
+    flag.className = 'bg-card__flag';
+    flag.textContent = '已选';
+    thumb.append(img, flag);
+
+    const name = document.createElement('span');
+    name.className = 'bg-card__name';
+    name.textContent = item.label;
+    card.append(thumb, name);
+    card.addEventListener('click', () => {
+      applyItem(item);
+      notifyShell('已切换背景 · ' + item.label);
+    });
+    return card;
+  }
+
+  function renderGrid() {
+    const items = visibleItems();
+    const total = allItems().length;
+    grid.replaceChildren(...items.map(makeCard));
+    empty.hidden = items.length > 0;
+    countEl.textContent = `${items.length} / ${total} 项`;
+    rendered = true;
+  }
+
+  bgFloat.querySelectorAll('[data-bg-action]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      const action = event.currentTarget.dataset.bgAction;
+      if (action === 'close') {
+        closeBgFloat();
+        notifyShell('关闭更改背景图片');
+      } else if (action === 'collapse') {
+        const collapsed = bgFloat.classList.toggle('is-collapsed');
+        const body = bgFloat.querySelector('.bg-float__body');
+        if (body) body.hidden = collapsed;
+        button.setAttribute('aria-label', collapsed ? '展开窗口' : '收起窗口');
+        button.setAttribute('aria-expanded', String(!collapsed));
+        button.querySelector('b').textContent = collapsed ? '展开' : '收起';
+        button.querySelector('span').textContent = collapsed ? '+' : '—';
+        layoutFloats();
+      } else if (action === 'pin') {
+        const pinned = bgFloat.classList.toggle('is-pinned');
+        button.classList.toggle('is-active', pinned);
+        button.setAttribute('aria-label', pinned ? '取消固定窗口' : '固定窗口');
+        button.setAttribute('aria-pressed', String(pinned));
+        button.querySelector('b').textContent = pinned ? '已固定' : '固定';
+      }
+    });
+  });
+
+  fitSelect.addEventListener('change', () => {
+    const item = findItem(selectedId) || BUILTIN[0];
+    applyItem(item);
+    notifyShell('背景适配 · ' + fitSelect.selectedOptions[0].textContent);
+  });
+  filterInput.addEventListener('input', renderGrid);
+  sortSelect.addEventListener('change', renderGrid);
+  uploadBtn.addEventListener('click', () => uploadInput.click());
+  uploadInput.addEventListener('change', () => {
+    const files = [...(uploadInput.files || [])].filter((file) => file.type.startsWith('image/'));
+    if (!files.length) return;
+    const stamp = Date.now();
+    const created = files.map((file, i) => ({
+      id: `upload-${stamp}-${i}`,
+      label: file.name.replace(/\.[^.]+$/, ''),
+      src: URL.createObjectURL(file),
+      custom: true,
+    }));
+    customItems.unshift(...created);
+    filterInput.value = '';
+    renderGrid();
+    applyItem(created[0]);
+    notifyShell(`已上传 ${created.length} 张图片并应用第一张`);
+    uploadInput.value = '';
+  });
+  resetBtn.addEventListener('click', () => {
+    fitSelect.value = 'classic';
+    applyItem(BUILTIN[0]);
+    notifyShell('已恢复默认 Europa 冰原背景');
+  });
+
+  // Render once up front so opening is instant; refresh on open via click dispatch.
+  renderGrid();
+  applyItem(BUILTIN[0]);
+  bgFloat.addEventListener('transitionend', () => { if (!rendered) renderGrid(); });
+})();

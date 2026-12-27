@@ -10,7 +10,7 @@
   <!--
     变体：木卫二控制台（yellow / cool / tight / contours / compact / calm）
     主视觉：木卫二地表、轨道标志与真实 SillyTavern API 连接字段
-    页面类型：主页为展示，配置浮窗为控制台
+    页面类型：主页为展示，配置浮窗为控制台，聊天为阅读
   -->
   <link rel="stylesheet" href="./assets/endfield/endfield.css">
   <link rel="stylesheet" href="./shell.css">
@@ -45,26 +45,26 @@
 
   <svg class="icon-defs" aria-hidden="true"><!-- Europa-Icons 32x32 currentColor --><symbol id="i-tuning" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M5 3h3v5H5zm-3 7h9v5l-2 2H2zm3 9h3v10H5zM14.5 3h3v13h-3zM12 18h8v5l-2 2h-6zm2.5 9h3v2h-3zM24 3h3v3h-3zm-3 5h9v5l-2 2h-7zm3 9h3v12h-3z"></path></symbol><symbol id="i-connection" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M8 2h4v7H8zm12 0h4v7h-4zM5 10h22v7l-6 6h-3v4l-3 3h-5v-3h4v-4h-3l-6-6zm12 1-6 6h4l-1 5 7-7h-5z"></path></symbol><symbol id="i-format" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M2 27 10 5h5l8 22h-5l-1.6-5H8.5L7 27zm7.7-9h5.5l-2.8-8zM19 5h11v3h-10zm2 6h9v3h-8zm2 6h7v3h-6z"></path></symbol><symbol id="i-lore" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M3 3h22l4 4v17H9a2 2 0 0 0 0 4h18v2H8l-5-4zm4 3v15h2V6zM25.5 13.5a6.5 6.5 0 1 0-13 0 6.5 6.5 0 1 0 13 0"></path><path fill-rule="evenodd" d="m22.9 9.6-2.6 5.2-5.2 2.6 2.6-5.2z"></path></symbol><symbol id="i-account" viewbox="0 0 32 32" fill="currentColor"><circle cx="13" cy="9" r="6.7"></circle><path fill-rule="evenodd" d="M2 27v-5l5-5h9l-2.5 3.5v4L15 27Z"></path><g transform="translate(13 12) scale(.60)"><path fill-rule="evenodd" d="M13 2h6l1 4 3 1.7 4-1 3 5-3 3v3l3 3-3 5-4-1-3 1.7-1 4h-6l-1-4-3-1.7-4 1-3-5 3-3v-3l-3-3 3-5 4 1 3-1.7Z M21.5 16a5.5 5.5 0 1 0-11 0 5.5 5.5 0 1 0 11 0"></path></g></symbol><symbol id="i-background" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M2 4h23l5 5v19H2zm3 3v16l6-7 4 4 6-9 6 10V10l-3-3Z M10 13a2.6 2.6 0 1 0 0-.01z"></path></symbol><symbol id="i-extensions" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M16 1 23.5 5 16 9 8.5 5zM8.5 7 15 10.5v7L8.5 14zm15 0L17 10.5v7l6.5-3.5zM6.6 15 13 18.5 8 21.2l-6-3.3zM2 20l5 2.7v7L2 27zm7 2.7 6-3.2v7L9 30zm10-4.2 6-3.3 5 2.7-6 3.3zM17 19.5l6 3.2v7.2l-6-3.4zm8 3.2 5-2.7v7l-5 2.7z"></path></symbol><symbol id="i-persona" viewbox="0 0 32 32" fill="currentColor"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" stroke-linejoin="miter" d="M3 10V4h6m14 0h6v6M3 22v6h6m14 0h6v-6"></path><path fill-rule="evenodd" d="M10 11a6 6 0 1 0 12 0 6 6 0 1 0-12 0M7 25v-3l5-3h8l5 3v3z"></path></symbol><symbol id="i-characters" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M2 7h28v16l-4 4H2zm5 13v3h10v-3l-3-2h-4zm8.7-6.7a3.7 3.7 0 1 0-7.4 0 3.7 3.7 0 1 0 7.4 0M20 12v2.5h7V12zm0 5v2.5h5V17zM5 2h21v3H5z"></path></symbol><symbol id="i-docs" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M6 2h14l7 7v17l-4 4H6zm3 3v22h12l3-3V12h-7V5z"></path><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter" d="M12 16h8m-8 5h5"></path></symbol><symbol id="i-repository" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M4 7a5 5 0 1 0 10 0A5 5 0 1 0 4 7m3 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 25a5 5 0 1 0 10 0 5 5 0 1 0-10 0m3 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M18 7a5 5 0 1 0 10 0 5 5 0 1 0-10 0m3 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0"></path><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter" d="M9 11v10m0-4h10l4-4v-2"></path></symbol><symbol id="i-community" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="m2 22 3-12 5-3h12l5 3 3 12-4 4h-3l-4-4h-6l-4 4H6zM7 13v3h2v2.5h3V16h2v-3h-2v-2H9v2zm12 4a1.8 1.8 0 1 0 0-.01zm4-4a1.8 1.8 0 1 0 0-.01z"></path></symbol><symbol id="i-temporary" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M2 4h18v3H5v14h6v3l4-3h8v-4h3v7h-9l-9 6v-6H2zm6 8h8v3H8zm0 5h5v2H8zM24 1l2.1 5.7L32 9l-5.9 2.2L24 17l-2.2-5.8L16 9l5.8-2.3Z"></path></symbol><symbol id="i-settings" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M13 2h6l1 4 3 1.7 4-1 3 5-3 3v3l3 3-3 5-4-1-3 1.7-1 4h-6l-1-4-3-1.7-4 1-3-5 3-3v-3l-3-3 3-5 4 1 3-1.7Z M21.5 16a5.5 5.5 0 1 0-11 0 5.5 5.5 0 1 0 11 0"></path></symbol><symbol id="i-hide" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M10 2h12l8 8v12l-8 8H10l-8-8V10zm1.5 3L5 11.5v9l6.5 6.5h9l6.5-6.5v-9L20.5 5z"></path><path fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="square" stroke-linejoin="miter" d="m11.5 11.5 9 9m0-9-9 9"></path></symbol><symbol id="i-menu" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M3 6h27l-3 4H3zm0 8h22l-3 4H3zm0 8h27l-3 4H3z"></path></symbol><symbol id="i-wand" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M2 26 17 11l4 4L6 30zm10-7 2 2 4-4-2-2zM23 1l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM9 3l1.3 3.6L14 8l-3.7 1.4L9 13 7.7 9.4 4 8l3.7-1.4zm16 14 1.6 4.4L31 23l-4.4 1.6L25 29l-1.6-4.4L19 23l4.4-1.6z"></path></symbol><symbol id="i-send" viewbox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M2 4 31 16 2 28l4-10 15-2-15-2z"></path></symbol></svg>
 
-  <header class="top-shell">
-    <nav class="module-rail" aria-label="模块导航">
+  <header class="top-shell" id="top-bar">
+    <nav class="module-rail" id="top-settings-holder" aria-label="模块导航">
       <button id="ai-config-button" class="module-btn" data-shell-action="AI 响应配置" aria-label="AI 响应配置"><svg><use href="#i-tuning"></use></svg></button>
       <button id="sys-settings-button" class="module-btn" data-shell-action="API 连接" aria-label="API 连接"><svg><use href="#i-connection"></use></svg></button>
       <button id="advanced-formatting-button" class="module-btn" data-shell-action="回复格式" aria-label="回复格式"><svg><use href="#i-format"></use></svg></button>
       <button id="WI-SP-button" class="module-btn" data-shell-action="世界书" aria-label="世界书"><svg><use href="#i-lore"></use></svg></button>
       <button id="user-settings-button" class="module-btn" data-shell-action="用户设置" aria-label="用户设置"><svg><use href="#i-account"></use></svg></button>
-      <button id="backgrounds-button" class="module-btn" data-shell-action="背景选择" aria-label="背景选择"><svg><use href="#i-background"></use></svg></button>
+      <button id="backgrounds-button" class="module-btn" data-shell-action="背景选择" title="更改背景图片" aria-label="更改背景图片"><svg><use href="#i-background"></use></svg></button>
       <button id="extensions-settings-button" class="module-btn" data-shell-action="扩展程序" aria-label="扩展程序"><svg><use href="#i-extensions"></use></svg></button>
       <button id="persona-management-button" class="module-btn" data-shell-action="用户设定" aria-label="用户设定"><svg><use href="#i-persona"></use></svg></button>
       <button class="module-btn" data-shell-action="角色管理" aria-label="角色管理"><svg><use href="#i-characters"></use></svg></button>
     </nav>
     <div class="brand-row">
-      <a class="brand-lockup" href="./" aria-label="SillyTavern 首页">
+      <div class="brand-lockup">
         <img class="brand-mark" src="./assets/sillytavern-orbit-mark-final.png?v=gen-1" alt="">
         <span class="brand-copy">
           <strong>SillyTavern</strong>
-          <small>1.19.1  'main'  (3fafe457)</small>
+          <small>1.0.0 main</small>
         </span>
-      </a>
+      </div>
       <div class="utility-cluster" aria-label="外部链接和系统工具">
         <a class="utility-btn" href="https://sillytaverncn.com/" target="_blank" rel="noopener noreferrer" title="文档"><svg><use href="#i-docs"></use></svg><span>文档</span></a>
         <button class="utility-btn" data-shell-action="GitHub"><svg><use href="#i-repository"></use></svg><span>GitHub</span></button>
@@ -76,13 +76,6 @@
       </div>
     </div>
   </header>
-
-  <div class="world-mark world-mark--left" aria-hidden="true">
-    <span>JUPITER</span><i></i>
-  </div>
-  <div class="world-mark world-mark--right" aria-hidden="true">
-    <span>VESPER STATION</span><i></i>
-  </div>
 
   <aside class="response-float ef" id="response-float" hidden aria-hidden="true" aria-labelledby="response-float-title">
     <div class="ef-tri response-float__tri" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -2245,6 +2238,58 @@ Token 会被保留直到达到取决于二阶导数的某个阈值（例如 0.3�
         
     </div>
   </aside>
+
+  <aside class="api-float bg-float ef" id="bg-float" hidden aria-hidden="true" aria-labelledby="bg-float-title">
+    <div class="ef-tri api-float__tri" aria-hidden="true"><i></i><i></i><i></i></div>
+    <header class="api-float__chrome" id="bg-float-chrome" tabindex="0">
+      <div class="api-float__title">
+        <img src="./assets/sillytavern-orbit-mark-final.png?v=gen-1" alt="">
+        <div class="ef-pair">
+          <span class="ef-eyebrow slash">Surface</span>
+          <h2 id="bg-float-title">更改背景图片</h2>
+        </div>
+      </div>
+      <p class="api-float__drag-hint"><span aria-hidden="true">⠿</span>按住标题栏拖动</p>
+      <div class="api-float__window-actions" role="group" aria-label="背景浮窗操作">
+        <button class="ef-btn small" type="button" data-bg-action="pin" aria-pressed="false"><span aria-hidden="true">◇</span><b>固定</b></button>
+        <button class="ef-btn small" type="button" data-bg-action="collapse" aria-expanded="true"><span aria-hidden="true">—</span><b>收起</b></button>
+        <button class="ef-btn small" type="button" data-bg-action="close"><span aria-hidden="true">×</span><b>关闭</b></button>
+      </div>
+    </header>
+    <div class="api-float__body bg-float__body">
+      <div class="bg-toolbar">
+        <label class="bg-field">
+          <span>适配模式</span>
+          <select id="bg-fitting" aria-label="背景适配模式">
+            <option value="classic">经典 Classic</option>
+            <option value="cover">铺满 Cover</option>
+            <option value="contain">适应 Contain</option>
+            <option value="stretch">拉伸 Stretch</option>
+            <option value="center">居中 Center</option>
+          </select>
+        </label>
+        <label class="bg-field">
+          <span>排序</span>
+          <select id="bg-sort" aria-label="背景排序">
+            <option value="az">名称 A–Z</option>
+            <option value="za">名称 Z–A</option>
+          </select>
+        </label>
+        <label class="bg-search">
+          <input id="bg-filter" type="search" placeholder="搜索背景…" aria-label="搜索背景">
+        </label>
+        <div class="bg-toolbar__actions">
+          <button type="button" class="ef-btn small" id="bg-upload-btn"><span aria-hidden="true">↥</span><b>上传图片</b></button>
+          <button type="button" class="ef-btn small" id="bg-reset-btn"><span aria-hidden="true">↺</span><b>默认冰原</b></button>
+        </div>
+        <input type="file" id="bg-upload-input" accept="image/*" multiple hidden>
+      </div>
+      <div class="bg-count-row"><span id="bg-count">23 项</span><span class="bg-count-row__sep">//</span><span>选择即应用到主页与聊天背景</span></div>
+      <div class="bg-grid" id="bg-grid" role="listbox" aria-label="背景列表"></div>
+      <div class="bg-empty" id="bg-empty" hidden>没有匹配的背景</div>
+      <footer class="bg-foot"><span>当前背景</span><strong id="bg-current-name">Europa 冰原（默认）</strong></footer>
+    </div>
+  </aside>
 <main class="home-shell">
     <section class="home-column" aria-label="主页内容">
       <div class="section-heading">
@@ -2252,13 +2297,13 @@ Token 会被保留直到达到取决于二阶导数的某个阈值（例如 0.3�
         <h1>最近的聊天</h1>
       </div>
 
-      <button class="recent-placeholder panel-cut" data-shell-action="最近的聊天">
-        <span class="recent-accent" aria-hidden="true"></span>
+      <button class="recent-placeholder panel-cut" id="open-story">
+        <span class="story-portrait" aria-hidden="true"></span>
         <span class="recent-copy">
-          <strong>暂无会话</strong>
-          <small>选择角色后，最近的聊天会显示在这里</small>
+          <strong>晚星　/　冰下回声</strong>
+          <small>「别开门。」这一次，声音是从舱门外传来的。</small>
         </span>
-        <span class="recent-meta">HOME / EMPTY</span>
+        <span class="recent-meta">示例对话　↗</span>
       </button>
 
       <section class="assistant-panel panel-cut" aria-label="助手提示">
@@ -2282,18 +2327,90 @@ Token 会被保留直到达到取决于二阶导数的某个阈值（例如 0.3�
     </section>
   </main>
 
-  <form class="composer panel-cut" id="message-form">
+  <form class="composer" id="message-form">
     <div class="composer-tools">
       <button type="button" class="composer-icon" data-shell-action="菜单" aria-label="菜单"><svg><use href="#i-menu"></use></svg></button>
       <button type="button" class="composer-icon" data-shell-action="灵感" aria-label="灵感"><svg><use href="#i-wand"></use></svg></button>
     </div>
-    <input id="message-input" autocomplete="off" placeholder="输入想发送的消息，或输入 / 获取帮助" aria-label="消息输入框">
+    <textarea id="message-input" name="text" rows="1" autocomplete="off" placeholder="输入想发送的消息，或输入 /? 获取帮助" aria-label="消息输入框"></textarea>
     <div class="composer-send">
-      <span class="send-signal" aria-hidden="true">↗</span>
-      <button type="submit" class="send-btn" aria-label="发送"><svg><use href="#i-send"></use></svg></button>
+      <button type="button" class="composer-expand" id="home-expand" aria-label="展开输入框" title="展开输入框" aria-pressed="false"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></svg></button>
+      <button type="submit" class="send-btn" aria-label="发送" title="发送"><svg><use href="#i-send"></use></svg></button>
     </div>
   </form>
 
+  <main id="sheld" hidden aria-label="冰下回声">
+    <div id="chat" role="log" aria-label="聊天记录" tabindex="0"></div>
+    <div id="form_sheld">
+      <form id="send_form">
+        <div id="nonQRFormItems">
+          <div id="leftSendForm">
+            <button type="button" id="options_button" title="聊天菜单 · 可返回主页" aria-label="聊天菜单" aria-expanded="false" aria-controls="chat-options"><svg><use href="#i-menu"></use></svg></button>
+            <div id="chat-options" class="chat-pop" hidden>
+              <button type="button" data-chat="home">返回主页</button>
+              <button type="button" data-chat="bottom">跳到最新消息</button>
+              <button type="button" data-chat="reset">重置示例对话</button>
+            </div>
+            <button type="button" id="chat-wand" title="回复灵感" aria-label="回复灵感" aria-expanded="false" aria-controls="chat-ideas"><svg><use href="#i-wand"></use></svg></button>
+            <div id="chat-ideas" class="chat-pop" hidden>
+              <button type="button" data-chat="insert">「晚星，你还在频道里吗？」</button>
+              <button type="button" data-chat="insert">我关掉舱灯，屏住呼吸。</button>
+              <button type="button" data-chat="insert">调出舱门外的监控画面。</button>
+            </div>
+          </div>
+          <textarea id="send_textarea" name="text" rows="1" aria-label="消息" autocomplete="off" placeholder="输入想发送的消息，或输入 /? 获取帮助"></textarea>
+          <div id="rightSendForm">
+            <button type="button" id="chat-expand" aria-label="展开输入框" title="展开输入框" aria-pressed="false"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></svg></button>
+            <button type="submit" id="send_but" aria-label="发送" title="发送"><svg><use href="#i-send"></use></svg></button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </main>
+  <svg class="icon-defs" aria-hidden="true">
+    <symbol id="chat-icon-more" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M2 8h4v4H2zm6 0h4v4H8zm6 0h4v4h-4z"/></symbol>
+    <symbol id="chat-icon-translate" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M1 4h4V2h2v2h4v2H9q-.5 3-2 5l2 2-1.5 1.5L5.6 12.6 2 15l-1-2 3.2-2Q3 9.6 2.4 7h2q.4 1.6 1.2 2.5Q6.7 8 7 6H1zm12 3h3l4 11h-2.5l-.8-2.5h-4.5l-.8 2.5H9zm.1 6.4h2.8L14.5 9z"/></symbol>
+    <symbol id="chat-icon-brush" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M8 10 16 1h3v3l-9 8zm-1 1 2 2q0 6-9 5 3-1 3-4 0-3 4-3"/></symbol>
+    <symbol id="chat-icon-speak" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M1 7h5l9-5v16l-9-5H1zm2 7h3l2 5H5zM17 7l2 1v4l-2 1z"/></symbol>
+    <symbol id="chat-icon-eye" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M0 10 5 4h10l5 6-5 6H5zm5 0a5 5 0 1 0 10 0 5 5 0 1 0-10 0m2.5 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></symbol>
+    <symbol id="chat-icon-clip" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M17 10 10 17a5.6 5.6 0 0 1-8-8l7-7a4 4 0 0 1 6 6l-7 7a2.6 2.6 0 0 1-4-4l7-7 1.4 1.4-7 7a.65.65 0 0 0 1.2 1.2l7-7a2.2 2.2 0 0 0-3.2-3.2l-7 7A3.7 3.7 0 0 0 8.6 15.6l7-7z"/></symbol>
+    <symbol id="chat-icon-flag" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M2 2h2v17H2zm3 0h13v11H5zm1 1v4h4V3zm8 0v4h3V3zm-4 4v5h4V7z"/></symbol>
+    <symbol id="chat-icon-branch" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M2 1h6v6H6v4l8-4V6h-2V0h6v6h-2v2.5l-10 5V14h2v6H2v-6h2V7H2zm2 2v2h2V3zm10-1v2h2V2zM4 16v2h2v-2z"/></symbol>
+    <symbol id="chat-icon-copy" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M6 1h9l3 3v11H6zM2 5h2v12h10v2H2z"/></symbol>
+    <symbol id="chat-icon-edit" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="M2 14 12 4l4 4L6 18H2zM13 3l2-2h2l2 2v2l-2 2z"/></symbol>
+  </svg>
+  <template id="message_template">
+    <article class="mes">
+      <div class="mesAvatarWrapper"><div class="avatar story-portrait" aria-hidden="true"></div></div>
+      <button type="button" class="swipe_left" data-chat="prev" aria-label="上一条候选回复">‹</button>
+      <div class="mes_block">
+        <div class="ch_name">
+          <strong class="name_text"></strong><time class="timestamp"></time>
+          <div class="mes_buttons">
+            <button type="button" class="mes_button extraMesButtonsHint" data-chat="more" title="消息操作" aria-label="消息操作" aria-expanded="false"><svg aria-hidden="true"><use href="#chat-icon-more"/></svg></button>
+            <div class="extraMesButtons" hidden>
+              <button type="button" class="mes_button mes_translate" data-chat="translate" title="翻译消息" aria-label="翻译消息"><svg aria-hidden="true"><use href="#chat-icon-translate"/></svg></button>
+              <button type="button" class="mes_button sd_message_gen" data-chat="brush" title="生成图片" aria-label="生成图片"><svg aria-hidden="true"><use href="#chat-icon-brush"/></svg></button>
+              <button type="button" class="mes_button mes_narrate" data-chat="speak" title="朗读" aria-label="朗读"><svg aria-hidden="true"><use href="#chat-icon-speak"/></svg></button>
+              <button type="button" class="mes_button mes_hide" data-chat="eye" title="从提示词中排除消息" aria-label="从提示词中排除消息"><svg aria-hidden="true"><use href="#chat-icon-eye"/></svg></button>
+              <button type="button" class="mes_button mes_embed" data-chat="clip" title="嵌入文件或图像" aria-label="嵌入文件或图像"><svg aria-hidden="true"><use href="#chat-icon-clip"/></svg></button>
+              <button type="button" class="mes_button mes_create_bookmark" data-chat="flag" title="创建检查点" aria-label="创建检查点"><svg aria-hidden="true"><use href="#chat-icon-flag"/></svg></button>
+              <button type="button" class="mes_button mes_create_branch" data-chat="branch" title="创建分支" aria-label="创建分支"><svg aria-hidden="true"><use href="#chat-icon-branch"/></svg></button>
+              <button type="button" class="mes_button mes_copy" data-chat="copy" title="复制 · Shift + 点击引用" aria-label="复制"><svg aria-hidden="true"><use href="#chat-icon-copy"/></svg></button>
+            </div>
+            <button type="button" class="mes_button mes_edit" data-chat="edit" title="编辑" aria-label="编辑"><svg aria-hidden="true"><use href="#chat-icon-edit"/></svg></button>
+          </div>
+        </div>
+        <div class="mes_text"></div>
+        <div class="mes_media_wrapper"></div>
+        <div class="mes_file_wrapper"></div>
+      </div>
+      <div class="swipeRightBlock">
+        <button type="button" class="swipe_right" data-chat="next" aria-label="下一条候选回复">›</button>
+        <span class="swipes-counter"></span>
+      </div>
+    </article>
+  </template>
   <div class="shell-status" id="shell-status" role="status" aria-live="polite"></div>
   <div class="corner-mark corner-mark--left" aria-hidden="true"></div>
   <div class="corner-mark corner-mark--right" aria-hidden="true"></div>
